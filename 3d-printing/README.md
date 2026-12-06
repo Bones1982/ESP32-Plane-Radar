@@ -2,8 +2,8 @@
 
 ## Download a complete package
 
-- **[Elegoo Centauri Carbon ZIP](downloads/Desktop-radar-R413-All-Airlines-Centauri-Carbon.zip)** - 0.4 mm / PLA preset included.
-- **[Generic Bambu Studio ZIP](downloads/Desktop-radar-R413-All-Airlines-Bambu-Studio.zip)** - no printer preset; select your actual printer and material.
+- **[Elegoo Centauri Carbon ZIP](https://raw.githubusercontent.com/Bones1982/ESP32-Plane-Radar/main/3d-printing/downloads/Desktop-radar-R413-All-Airlines-Centauri-Carbon.zip)** - 0.4 mm / PLA preset included.
+- **[Generic Bambu Studio ZIP](https://raw.githubusercontent.com/Bones1982/ESP32-Plane-Radar/main/3d-printing/downloads/Desktop-radar-R413-All-Airlines-Bambu-Studio.zip)** - no printer preset; select your actual printer and material.
 
 Each contains R4.13 shared housing and **UA / DL / AA / WN / B6 / AS / Blank** base choices, complete-plate projects, individual parts, fit coupons and instructions. Choose only one base per unit. No pre-sliced G-code is included.
 

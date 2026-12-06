@@ -4,8 +4,8 @@ Both ZIPs include the same shared R4.13 housing, fit tests and optional fit vari
 
 | Package | Download | Printer setup |
 |---|---|---|
-| Elegoo Centauri Carbon | [All-airline ZIP](Desktop-radar-R413-All-Airlines-Centauri-Carbon.zip) | Supplied Centauri Carbon 0.4 mm / PLA preset retained |
-| Generic Bambu Studio | [All-airline ZIP](Desktop-radar-R413-All-Airlines-Bambu-Studio.zip) | Geometry imports only; choose your printer, nozzle, plate and filament |
+| Elegoo Centauri Carbon | [All-airline ZIP](https://raw.githubusercontent.com/Bones1982/ESP32-Plane-Radar/main/3d-printing/downloads/Desktop-radar-R413-All-Airlines-Centauri-Carbon.zip) | Supplied Centauri Carbon 0.4 mm / PLA preset retained |
+| Generic Bambu Studio | [All-airline ZIP](https://raw.githubusercontent.com/Bones1982/ESP32-Plane-Radar/main/3d-printing/downloads/Desktop-radar-R413-All-Airlines-Bambu-Studio.zip) | Geometry imports only; choose your printer, nozzle, plate and filament |
 
 The Bambu package contains no Elegoo/Klipper machine settings or machine start/end code. Apply the included print-settings guide and arrange/split plates to suit your bed. Do not scale the models down to fit. No ready-to-run G-code is included in either archive.
 
