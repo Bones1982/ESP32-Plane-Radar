@@ -6,6 +6,7 @@ Choose United, Delta, American, Southwest, JetBlue or Alaska. The radar shows th
 
 ## Start here
 
+- [Printable trifold user guide (PDF)](docs/printable/Airline-Radar-Trifold.pdf)
 - [Setup and controls](docs/USER-GUIDE.md)
 - [Airlines and airport cycles](docs/AIRPORTS.md)
 - [Parts list](hardware/PARTS.md)
