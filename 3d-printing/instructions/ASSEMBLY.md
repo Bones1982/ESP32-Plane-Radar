@@ -29,3 +29,7 @@ Use thirteen M2 × 6 mm screws: two for screen retainer 04, two for pocket 03 to
 Attach the travel stop (05) before installing the C3. The BOOT plunger is built into part 03, so skip the old part 06. With USB unplugged, lower the C3 without its clamps. The board must sit flat with the tab released. If the built-in tip preloads BOOT, remove the board and sand the tip very lightly, then recheck. Verify the tab clicks and releases BOOT before connecting USB. Install the C3 and T-clamp 07. Keep your existing pin assignments. Guide the 10 cm leads into loose bends and keep them away from the new corner screw bosses and the BOOT actuator. Start all four rear screws before lightly tightening them. Verify the USB connector seats and the rear frame pulls flush.
 
 The model uses the confirmed C3 outline of 22.5 × 18.0 mm, 23.8 mm overall including USB-C, and the 37.8 mm round display PCB. Assembly geometry was checked. Inspect the bridge support in your slicer before printing. Actual screen thickness, pressure at the display pads, screw grip in PLA, clamp retention and the path of your connected leads require physical fitting.
+
+## Confirmed-fit screw listing
+
+Brett confirmed this exact screw listing works with the printed R4.13 setup: [Sutemribor M2 x 6 mm socket-head cap screws, 0.4 mm pitch (Amazon B0CXQ7Q7L3)](https://www.amazon.com/dp/B0CXQ7Q7L3). The linked listing is a 105-piece pack; one complete radar needs **13 screws**. Select **M2 x 6 mm**, not a different variation. Start screws by hand and tighten lightly.

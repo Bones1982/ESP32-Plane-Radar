@@ -57,3 +57,7 @@ Tools: 3D printer or printing service, suitable M2 hex driver, computer with USB
 BOOT uses GPIO 9 on the board. Some display variants have a separate BL/BLK pin: check the exact module instructions rather than assuming it can be left disconnected. Check actual module dimensions against the fit coupons before printing a full housing. Use the fit coupons in the printing packages before the full housing.
 
 Network: 2.4 GHz Wi-Fi with internet access. No battery, GPS module, or ADS-B receiver is needed for this internet-fed display.
+
+## Confirmed-fit screw listing
+
+Brett confirmed this exact screw listing works with the printed R4.13 setup: [Sutemribor M2 x 6 mm socket-head cap screws, 0.4 mm pitch (Amazon B0CXQ7Q7L3)](https://www.amazon.com/dp/B0CXQ7Q7L3). The linked listing is a 105-piece pack; one complete radar needs **13 screws**. Select **M2 x 6 mm**, not a different variation. Start screws by hand and tighten lightly.
