@@ -21,7 +21,7 @@ constexpr size_t kMaxAirportLabels = 32;
 bool s_in_range[data::large_airports::kAirportCount];
 bool s_label_pending[data::large_airports::kAirportCount];
 
-bool s_runway_label_ready = false;
+int s_runway_label_height = 0;
 bool s_runway_label_use_vlw = false;
 float s_runway_label_vlw_size = 0.38f;
 const lgfx::GFXfont* s_runway_label_gfx = &fonts::FreeSansBold12pt7b;
@@ -46,19 +46,20 @@ float findVlwSizeForHeight(lgfx::LGFXBase& gfx, int target_px) {
 }
 
 void initRunwayLabelStyle(lgfx::LGFXBase& gfx) {
-  if (s_runway_label_ready) {
+  const int target = radar::airportLabelHeightForRange(radar::rangeCurrent());
+  if (s_runway_label_height == target) {
     return;
   }
 
-  const int target = radar::kRunwayLabelHeightPx;
   if (displayFontIsSmooth()) {
     s_runway_label_use_vlw = true;
     s_runway_label_vlw_size = findVlwSizeForHeight(gfx, target);
   } else {
-    s_runway_label_gfx = &fonts::FreeSansBold12pt7b;
+    s_runway_label_gfx = radar::wideView(radar::rangeCurrent())
+                             ? &fonts::TomThumb : &fonts::FreeSansBold12pt7b;
     s_runway_label_use_vlw = false;
   }
-  s_runway_label_ready = true;
+  s_runway_label_height = target;
 }
 
 void applyRunwayLabelStyle(lgfx::LGFXBase& gfx) {
@@ -173,8 +174,10 @@ void drawBoldRunwayLabel(lgfx::LGFXBase& gfx, const char* ident, int mx, int my)
   const int top = my - th - kPadY;
   gfx.fillRect(left, top, tw + kPadX * 2, th + kPadY, radar::kColorBackground);
   gfx.setTextColor(radar::kColorRunwayLabel, radar::kColorBackground);
-  gfx.drawString(ident, mx - 1, my);
-  gfx.drawString(ident, mx + 1, my);
+  if (!radar::wideView(radar::rangeCurrent())) {
+    gfx.drawString(ident, mx - 1, my);
+    gfx.drawString(ident, mx + 1, my);
+  }
   gfx.drawString(ident, mx, my);
 }
 

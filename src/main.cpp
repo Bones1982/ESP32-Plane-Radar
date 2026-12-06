@@ -1,17 +1,30 @@
 /**
  * Plane Radar — WiFi setup, then radar UI on the round GC9A01 display.
+ * Based on https://github.com/MatixYo/ESP32-Plane-Radar (MIT, MatixYo).
+ * Wi-Fi setup: https://github.com/tzapu/WiFiManager.
+ * Custom radar behavior and housing project: Brett Bonner, 2026.
+ * Modification record and upstream baseline: docs/CHANGES.md, docs/UPSTREAM.md.
  */
 
 #include <Arduino.h>
 #include <WiFi.h>
+#include <Preferences.h>
 
 #include "config.h"
+#include "project_info.h"
+#include "services/tap_gesture.h"
+#include "services/startup_legend.h"
 #include "hardware/display.h"
 #include "services/adsb_client.h"
 #include "services/radar_location.h"
+#include "services/united_hubs.h"
+#include "services/airline_focus.h"
+#include "services/trail_store.h"
+#include "services/hub_weather.h"
 #include "services/wifi_setup.h"
 #include "ui/radar_display.h"
 #include "ui/radar_range.h"
+#include "ui/radar_theme.h"
 #include "ui/status_screens.h"
 
 namespace {
@@ -20,6 +33,9 @@ bool g_radar_visible = false;
 unsigned long g_wifi_down_since = 0;
 unsigned long g_last_reconnect_ms = 0;
 unsigned long g_last_redraw_ms = 0;
+TaskHandle_t g_fetch_task=nullptr;
+services::StartupLegend g_startup_legend;
+uint32_t g_ignore_taps_until=0;
 
 void showRadarIfConnected() {
   if (WiFi.status() != WL_CONNECTED) {
@@ -30,22 +46,58 @@ void showRadarIfConnected() {
   g_radar_visible = true;
 }
 
-void onRangeTap() {
-  ui::radar::rangeNext();
-  char range_label[12];
-  ui::radar::formatCurrentRing3Label(range_label, sizeof(range_label));
-  Serial.printf("Range: %s (outer ~%.0f km)\n", range_label,
-                ui::radar::rangeCurrent().outer_km);
-
-  if (g_radar_visible && WiFi.status() == WL_CONNECTED) {
-    ui::radarDisplayDraw();
-  }
+void onHubTap() {
+  const auto previous=services::location::snapshot();
+  services::location::selectHub(services::hubs::next(previous.hub_index));
+  services::adsb::restoreHub(services::location::snapshot().hub_index);
+  if(g_fetch_task)xTaskNotifyGive(g_fetch_task);
+  const auto center=services::location::snapshot();
+  Serial.printf("Hub: %s (%.6f, %.6f), 50 NM; refreshing live targets; restoring cached trails\n",
+                services::location::hubCode(),center.lat,center.lon);
+  if(g_radar_visible && WiFi.status()==WL_CONNECTED)ui::radarDisplayDraw();
 }
 
 void handleBootButton() {
+  static services::TapGesture gesture;
   bootButtonPollLongPress();
-  if (bootButtonConsumeTap()) {
-    onRangeTap();
+  if(bootButtonConsumeKeyHold()){
+    g_startup_legend.dismiss(millis(),true);
+    if(!ui::radarDisplayLegendVisible())ui::radarDisplayToggleLegend();
+    gesture=services::TapGesture{};
+    Serial.println("BOOT held 3 seconds: color/direction key shown");
+    if(WiFi.status()==WL_CONNECTED)ui::radarDisplayDraw();
+    return;
+  }
+  const bool tap=bootButtonConsumeTap();
+  if(g_startup_legend.active()){
+    if(g_startup_legend.dismiss(millis(),tap)){
+      if(ui::radarDisplayLegendVisible())ui::radarDisplayToggleLegend();
+      if(tap)g_ignore_taps_until=millis()+700;
+      gesture=services::TapGesture{};
+      Serial.println("Startup color key dismissed; live radar shown");
+      if(WiFi.status()==WL_CONNECTED)ui::radarDisplayDraw();
+    }
+    return;
+  }
+  if(static_cast<int32_t>(millis()-g_ignore_taps_until)<0)return;
+  const auto action=gesture.update(millis(),tap);
+  if (action==services::TapAction::Triple && WiFi.status()==WL_CONNECTED) {
+    ui::radarDisplayToggleLegend();
+    Serial.printf("Color key: %s\n",ui::radarDisplayLegendVisible()?"shown":"hidden");
+    ui::radarDisplayDraw();
+  } else if (action==services::TapAction::Double && WiFi.status()==WL_CONNECTED) {
+    if (ui::radarDisplayLegendVisible()) ui::radarDisplayToggleLegend();
+    ui::radarDisplayToggleMarkers();
+    Serial.printf("Other-airline targets: %s (selected airline always shown)\n",
+                  ui::radarDisplayMarkersVisible()?"shown":"hidden");
+    ui::radarDisplayDraw();
+  } else if (action==services::TapAction::Single) {
+    if (ui::radarDisplayLegendVisible()) {
+      ui::radarDisplayToggleLegend();
+      ui::radarDisplayDraw();
+    } else {
+      onHubTap();
+    }
   }
 }
 
@@ -54,13 +106,19 @@ void handleBootButton() {
 // 4 Hz throughout. The task publishes into the shared aircraft buffer under a
 // lock; the render loop reads a snapshot.
 void adsbFetchTask(void*) {
-  for (;;) {
-    if (WiFi.status() == WL_CONNECTED) {
-      services::adsb::fetchUpdate(services::location::lat(),
-                                  services::location::lon(),
-                                  ui::radar::fetchRadiusKm());
+  for(;;){
+    const auto active_revision=services::location::snapshot().revision;
+    if(WiFi.status()==WL_CONNECTED){
+      services::weather::refresh();
+      const auto active=services::location::snapshot();
+      // Only collect positions and save history for the selected hub.
+      // Inactive hubs retain their existing rolling history without new writes.
+      services::adsb::fetchHub(active.hub_index,ui::radar::fetchRadiusKm());
+      if(services::location::snapshot().revision!=active.revision)continue;
     }
-    vTaskDelay(pdMS_TO_TICKS(config::kAdsbFetchIntervalMs));
+    if(WiFi.status()==WL_CONNECTED && services::location::snapshot().revision!=active_revision)continue;
+    // Hub taps wake this wait immediately. The client also enforces the API limit.
+    ulTaskNotifyTake(pdTRUE,pdMS_TO_TICKS(3000));
   }
 }
 
@@ -70,24 +128,59 @@ void setup() {
   Serial.begin(115200);
   delay(500);
   Serial.println();
-  Serial.println("Plane Radar");
+  Serial.printf("Plane Radar %s\n",project::kVersion);
+  Serial.printf("Original project: %s @ %s\n",project::kOriginalProject,project::kOriginalCommit);
+  Serial.printf("WiFiManager: %s; modifications: %s\n",project::kWifiLibrary,project::kModificationCredit);
+  Serial.println("Security: local setup only; browser firmware uploads blocked; normal LAN web portal disabled");
 
+  Preferences focusPrefs;
+  if(focusPrefs.begin("airline_focus",true)){
+    services::focus::select(focusPrefs.getString("code","UA").c_str());focusPrefs.end();
+  }
   bootButtonInit();
   displayInit();
+  ui::radarDisplayUnitedSplash();
+  Serial.println("Airline startup screen: 3 seconds");
+  delay(3000);
   if (wifiShowsSetupScreenOnBoot()) {
     statusScreenPortal();
   }
   services::location::init();
   ui::radar::rangeInit();
+  services::location::selectHub(services::hubs::first()); // Selected airline flagship.
+  Serial.printf("Profile center %.6f, %.6f; %s; selected-airline targets and trails / OA trend counts; estimated AGL 1000-30000 ft\n",
+                services::location::lat(), services::location::lon(),
+                ui::radar::useMiles() ? "miles" : "km");
+  Serial.println("Positions: adsb.fi; selected-airline triangles and trails; optional small OA hollow arrows; 50 NM");
+  Serial.println("Controls: 1 click hub; 2 clicks OA targets; 3 clicks key; hold 3s key / 10s Wi-Fi reset");
+  Serial.println("Triangles: last 20 readings: 2+ decreases blue, 2+ increases gold, majority wins, ties follow latest; flat/insufficient white; entire trails: descending blue, climbing/departure gold, level/unknown white; age fading retained");
+  Serial.println("AGL~ = pressure-corrected altitude minus 2-km terrain; std pressure if METAR unavailable. Terrain: Mapzen/Tilezen, USGS 3DEP/SRTM, NOAA ETOPO1.");
+  Serial.println("Shoreline: dim ring, lake boundary; 30-minute recorded trails at 30-second intervals");
+  Serial.println("Range: 50 NM only; 30-mi source retained but commented out");
+  Serial.println("Collection: selected hub only; inactive histories retained without background updates");
+  Serial.printf("Airline focus: %s; starting airport: %s\n",services::focus::current().code,services::location::hubCode());
+  Serial.printf("Current range: %.0f NM; aircraft tags %s; airport labels %d px\n",
+                ui::radar::rangeCurrent().outer_km / 1.852f,
+                ui::radar::showTagsForRange(ui::radar::rangeCurrent()) ? "on" : "off",
+                ui::radar::airportLabelHeightForRange(ui::radar::rangeCurrent()));
+  Serial.printf("Display: airport overlay %s; aircraft tags %d px\n",
+                ui::radar::showRunways() ? "on" : "off",
+                ui::radar::kAircraftTagLabelHeightPx);
   services::adsb::init();
+  services::trail_store::begin();
 
   if (wifiSetupConnect()) {
+    services::location::selectHub(services::hubs::first());
+    configTime(0, 0, "pool.ntp.org", "time.cloudflare.com");
+    if(!ui::radarDisplayLegendVisible())ui::radarDisplayToggleLegend();
+    g_startup_legend.start(millis());
+    Serial.println("Startup color key: 30 seconds or short click; collecting live data");
     showRadarIfConnected();
   }
 
   // Start the background ADS-B fetch (pinned to core 0, away from the render
   // loop on core 1). It checks Wi-Fi state each cycle.
-  xTaskCreatePinnedToCore(adsbFetchTask, "adsb", 16384, nullptr, 1, nullptr, 0);
+  xTaskCreatePinnedToCore(adsbFetchTask, "adsb", 16384, nullptr, 1, &g_fetch_task, 0);
 }
 
 void loop() {

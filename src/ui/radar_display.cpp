@@ -13,8 +13,18 @@
 #include "services/adsb_client.h"
 #include "services/radar_location.h"
 #include "ui/radar_range.h"
+#include "ui/target_style.h"
+#include "ui/label_layout.h"
+#include "ui/feed_status.h"
 #include "ui/radar_theme.h"
 #include "ui/runway_overlay.h"
+#include "ui/trail_history.h"
+#include "ui/trail_segment.h"
+#include "ui/altitude_color.h"
+#include "data/hub_water.h"
+#include "data/united_splash_logo.h"
+#include "services/trail_store.h"
+#include "services/hub_weather.h"
 
 namespace ui {
 namespace radar {
@@ -34,6 +44,12 @@ uint16_t kColorRunwayLabel = 0x7DFF;
 
 namespace {
 
+bool s_legend_visible = false;
+bool s_other_visible = false;
+ui::trails::History s_history;
+unsigned long s_history_update_ms = 0;
+uint32_t s_feed_snapshot_ms=0,s_feed_wait_since=0;
+bool s_drawn_trails[trails::kTrackCount]={};
 bool s_label_metrics_ready = false;
 bool s_cardinal_use_vlw = false;
 bool s_scale_use_vlw = false;
@@ -142,7 +158,7 @@ void initLabelMetrics() {
   char label[12];
   for (size_t i = 0; i < radar::kRangePresetCount; ++i) {
     for (bool miles : {false, true}) {
-      radar::formatRing3Label(label, sizeof(label), radar::kRangePresets[i].ring3_km,
+      radar::formatRing3Label(label, sizeof(label), radar::labelDistanceKm(radar::kRangePresets[i]),
                               miles);
       const int w = tft.textWidth(label);
       if (w > s_scale_label_max_w) {
@@ -173,29 +189,21 @@ void initTagLabelMetrics() {
   s_tag_label_metrics_ready = true;
 }
 
+uint16_t logicalColor(uint8_t r, uint8_t g, uint8_t b) {
+  return config::kDisplayRgbOrder ? tft.color565(b,g,r) : tft.color565(r,g,b);
+}
+
 void initPalette() {
-  radar::kColorBackground = tft.color565(radar::kBgR, radar::kBgG, radar::kBgB);
-  radar::kColorGrid = tft.color565(radar::kGridR, radar::kGridG, radar::kGridB);
-  radar::kColorLabel = tft.color565(255, 255, 255);
-  radar::kColorCenter = tft.color565(255, 255, 255);
-  // GC9A01 BGR panel: swap R/B in color565 so logical red renders red on screen.
-  if (config::kDisplayRgbOrder) {
-    radar::kColorAircraft =
-        tft.color565(radar::kAircraftB, radar::kAircraftG, radar::kAircraftR);
-  } else {
-    radar::kColorAircraft =
-        tft.color565(radar::kAircraftR, radar::kAircraftG, radar::kAircraftB);
-  }
-  radar::kColorTrackVector =
-      tft.color565(radar::kTrackR, radar::kTrackG, radar::kTrackB);
-  radar::kColorTagType =
-      tft.color565(radar::kTagTypeR, radar::kTagTypeG, radar::kTagTypeB);
-  radar::kColorTagAltitude =
-      tft.color565(radar::kTagAltR, radar::kTagAltG, radar::kTagAltB);
-  radar::kColorRunway =
-      tft.color565(radar::kRunwayR, radar::kRunwayG, radar::kRunwayB);
-  radar::kColorRunwayLabel = tft.color565(radar::kRunwayLabelR, radar::kRunwayLabelG,
-                                          radar::kRunwayLabelB);
+  radar::kColorBackground = logicalColor(8,12,16);
+  radar::kColorGrid = logicalColor(40,48,56);
+  radar::kColorLabel = logicalColor(184,196,208);
+  radar::kColorCenter = logicalColor(200,208,216);
+  radar::kColorAircraft = logicalColor(255,0,0);
+  radar::kColorTrackVector = logicalColor(64,96,120);
+  radar::kColorTagType = logicalColor(160,188,208);
+  radar::kColorTagAltitude = logicalColor(184,200,216);
+  radar::kColorRunway = logicalColor(96,120,136);
+  radar::kColorRunwayLabel = logicalColor(184,196,208);
 }
 
 constexpr float kKmPerDeg = 111.0f;
@@ -227,7 +235,7 @@ void extrapolatedLatLon(const services::adsb::Aircraft& plane,
     return;
   }
   // Elapsed since the fix was measured = time since fetch + the fix's own age.
-  const unsigned long elapsed_ms = (millis() - base_ms) + plane.pos_age_ms;
+  const unsigned long elapsed_ms = std::min<unsigned long>(15000,(millis() - base_ms) + plane.pos_age_ms);
   const float elapsed_h = static_cast<float>(elapsed_ms) / 3600000.0f;
   const float dist_km = plane.gs_knots * 1.852f * elapsed_h;  // knots -> km
   if (dist_km <= 0.0f) {
@@ -236,7 +244,8 @@ void extrapolatedLatLon(const services::adsb::Aircraft& plane,
   constexpr float kDegToRad = 0.01745329252f;
   const float rad = plane.track_deg * kDegToRad;  // track: 0 = N, 90 = E
   *lat = plane.lat + (dist_km * cosf(rad)) / kKmPerDeg;
-  *lon = plane.lon + (dist_km * sinf(rad)) / kKmPerDeg;
+  *lon = plane.lon + (dist_km * sinf(rad)) /
+      (kKmPerDeg * cosf(plane.lat * kDegToRad));
 }
 
 float innerRingMaxKm() {
@@ -296,9 +305,25 @@ bool beyondRingEdgeDotFromLatLon(float lat, float lon, int* out_x, int* out_y) {
   return true;
 }
 
-void drawBeyondRingDot(int x, int y) {
-  s_draw->fillSmoothCircle(x, y, radar::kBeyondRingDotRadiusPx,
-                           radar::kColorAircraft);
+bool compactTargets() {
+  return radar::rangeCurrent().outer_km >= 100.0f * 1.609344f;
+}
+
+float targetSymbolScale() { return compactTargets() ? 0.65f : 1.0f; }
+
+uint16_t trendColor(services::adsb::AltitudeTrend trend) {
+  if(trend==services::adsb::AltitudeTrend::Descending) return logicalColor(0,128,255);
+  if(trend==services::adsb::AltitudeTrend::Climbing) return logicalColor(255,192,0);
+  return logicalColor(216,224,232);
+}
+
+uint16_t trailTrendColor(services::adsb::AltitudeTrend trend) {
+  return trendColor(trend);
+}
+
+void drawBeyondRingDot(int x, int y, services::adsb::AltitudeTrend trend) {
+  s_draw->fillSmoothCircle(x, y, compactTargets() ? 2 : radar::kBeyondRingDotRadiusPx,
+                           trendColor(trend));
 }
 
 void clipPointToOuterRing(int x0, int y0, int* x1, int* y1) {
@@ -328,30 +353,11 @@ void clipPointToOuterRing(int x0, int y0, int* x1, int* y1) {
   }
 }
 
-int speedLineLengthPx(float gs_knots) {
-  if (gs_knots <= 0.0f) {
-    return 0;
-  }
-
-  // Fixed screen scale: 60 s horizon at gs, not tied to current range zoom.
-  constexpr float kKmPerKnotPerHorizon =
-      1.852f * radar::kAircraftTrackHorizonSec / 3600.0f;
-  const float px =
-      gs_knots * kKmPerKnotPerHorizon * radar::kGridOuterRadius /
-      radar::kAircraftTrackRefOuterKm * radar::kAircraftTrackLengthScale;
-
-  const int len = static_cast<int>(px + 0.5f);
-  if (len < radar::kAircraftSpeedLineMinPx) {
-    return radar::kAircraftSpeedLineMinPx;
-  }
-  return len;
-}
-
 void noseTip(int cx, int cy, float heading_deg, int* tip_x, int* tip_y) {
   constexpr float kDegToRad = 0.01745329252f;
   const float rad = heading_deg * kDegToRad;
-  *tip_x = cx + static_cast<int>(lroundf(sinf(rad) * radar::kAircraftNoseLenPx));
-  *tip_y = cy - static_cast<int>(lroundf(cosf(rad) * radar::kAircraftNoseLenPx));
+  *tip_x = cx + static_cast<int>(lroundf(sinf(rad) * radar::kAircraftNoseLenPx * targetSymbolScale()));
+  *tip_y = cy - static_cast<int>(lroundf(cosf(rad) * radar::kAircraftNoseLenPx * targetSymbolScale()));
 }
 
 void drawHeadingTriangle(int cx, int cy, float heading_deg, uint16_t color) {
@@ -365,38 +371,101 @@ void drawHeadingTriangle(int cx, int cy, float heading_deg, uint16_t color) {
   noseTip(cx, cy, heading_deg, &tip_x, &tip_y);
 
   const int base_x =
-      cx - static_cast<int>(lroundf(sin_h * static_cast<float>(radar::kAircraftTailLenPx)));
+      cx - static_cast<int>(lroundf(sin_h * static_cast<float>(radar::kAircraftTailLenPx) * targetSymbolScale()));
   const int base_y =
-      cy + static_cast<int>(lroundf(cos_h * static_cast<float>(radar::kAircraftTailLenPx)));
+      cy + static_cast<int>(lroundf(cos_h * static_cast<float>(radar::kAircraftTailLenPx) * targetSymbolScale()));
 
-  const int wing_x = static_cast<int>(lroundf(cos_h * radar::kAircraftTailHalfPx));
-  const int wing_y = static_cast<int>(lroundf(sin_h * radar::kAircraftTailHalfPx));
+  const int wing_x = static_cast<int>(lroundf(cos_h * radar::kAircraftTailHalfPx * targetSymbolScale()));
+  const int wing_y = static_cast<int>(lroundf(sin_h * radar::kAircraftTailHalfPx * targetSymbolScale()));
 
   s_draw->fillTriangle(tip_x, tip_y, base_x + wing_x, base_y + wing_y,
                        base_x - wing_x, base_y - wing_y, color);
 }
 
-void drawSpeedVector(int cx, int cy, float heading_deg, float track_deg,
-                     float gs_knots, uint16_t color) {
-  const int len = speedLineLengthPx(gs_knots);
-  if (len <= 0) {
-    return;
-  }
+void drawOtherHeadingMarker(int x,int y,float heading,uint16_t color){
+  const float a=heading*.01745329252f,dx=std::sin(a),dy=-std::cos(a);
+  const int nx=x+std::lround(dx*4),ny=y+std::lround(dy*4);
+  const int bx=x-std::lround(dx*2),by=y-std::lround(dy*2);
+  s_draw->drawTriangle(nx,ny,bx+std::lround(-dy*3),by+std::lround(dx*3),
+                           bx-std::lround(-dy*3),by-std::lround(dx*3),color);
+  s_draw->drawLine(bx,by,x-std::lround(dx*5),y-std::lround(dy*5),color);
+}
 
-  int tip_x = 0;
-  int tip_y = 0;
-  noseTip(cx, cy, heading_deg, &tip_x, &tip_y);
+uint16_t fadedColor(uint16_t color, float strength) {
+  const uint16_t r = static_cast<uint16_t>(((color >> 11) & 31) * strength);
+  const uint16_t g = static_cast<uint16_t>(((color >> 5) & 63) * strength);
+  const uint16_t b = static_cast<uint16_t>((color & 31) * strength);
+  return (r << 11) | (g << 5) | b;
+}
 
-  constexpr float kDegToRad = 0.01745329252f;
-  const float rad = track_deg * kDegToRad;
-  int ex = tip_x + static_cast<int>(lroundf(sinf(rad) * len));
-  int ey = tip_y - static_cast<int>(lroundf(cosf(rad) * len));
-  clipPointToOuterRing(tip_x, tip_y, &ex, &ey);
-  if (ex == tip_x && ey == tip_y) {
-    return;
+bool drawTrailSegment(int ax,int ay,int bx,int by,uint16_t color){
+  if(!trails::clipSegment(ax,ay,bx,by))return false;
+  s_draw->drawLine(ax,ay,bx,by,color);return true;
+}
+
+void drawHistoryTrails(const services::adsb::Aircraft* planes,size_t count,unsigned long base_ms){
+  std::memset(s_drawn_trails,0,sizeof(s_drawn_trails));
+  const uint32_t now=millis();const auto* tracks=s_history.tracks();
+  for(unsigned t=0;t<trails::kTrackCount;++t){
+    const auto& track=tracks[t];if(!track.count || now-track.last_seen>trails::kLifetimeMs)continue;
+    auto trend=static_cast<services::adsb::AltitudeTrend>((track.direction>>1)&3);
+    if(base_ms && now-base_ms<=30000){
+      for(size_t i=0;i<count;++i)if(std::strcmp(planes[i].hex,track.hex)==0){trend=planes[i].arrival_blue ? services::adsb::AltitudeTrend::Descending : planes[i].departure_green ? services::adsb::AltitudeTrend::Climbing : planes[i].trend;break;}
+    }
+    s_history.setTrailTrend(track.hex,static_cast<uint8_t>(trend));
+    const uint16_t color=trailTrendColor(trend);
+    bool have_previous=false;int px=0,py=0;
+    for(uint16_t index=track.head;index!=trails::kNoPoint;index=s_history.node(index).next){
+      const auto& fix=s_history.node(index).point;const uint32_t age=trails::ageMs(fix,now);
+      if(age>trails::kLifetimeMs){have_previous=false;continue;}
+      if(trails::startsSegment(fix))have_previous=false;
+      int tx,ty;latLonToScreen(s_history.latitude(fix),s_history.longitude(fix),&tx,&ty);
+      if(have_previous){
+        const float strength=.35f+.35f*(1.0f-static_cast<float>(age)/trails::kLifetimeMs);
+        if(drawTrailSegment(px,py,tx,ty,fadedColor(color,strength)))s_drawn_trails[t]=true;
+      }
+      px=tx;py=ty;have_previous=true;
+    }
   }
-  s_draw->drawWideLine(tip_x, tip_y, ex, ey, radar::kAircraftTrackLineHalfWidth,
-                       color);
+}
+
+void drawHistoryConnection(const services::adsb::Aircraft& plane,int x,int y,unsigned long base_ms){
+  const auto* track=s_history.find(plane.hex);if(!track || !track->count)return;
+  const auto& fix=s_history.node(track->tail).point;
+  if(trails::ageMs(fix,millis())>120000)return;
+  int px,py;latLonToScreen(s_history.latitude(fix),s_history.longitude(fix),&px,&py);
+  if(drawTrailSegment(px,py,x,y,fadedColor(trailTrendColor(base_ms && millis()-base_ms<=30000 ? (plane.arrival_blue ? services::adsb::AltitudeTrend::Descending : plane.departure_green ? services::adsb::AltitudeTrend::Climbing : plane.trend) : static_cast<services::adsb::AltitudeTrend>((track->direction>>1)&3)),.7f)))
+    s_drawn_trails[track-s_history.tracks()]=true;
+}
+
+void drawCounts(services::adsb::OtherAirlineCounts united,services::adsb::OtherAirlineCounts airlines,unsigned long base_ms,bool cached){
+  s_draw->setFont(&fonts::Font0);s_draw->setTextSize(1);
+  s_draw->setTextDatum(textdatum_t::top_center);
+  char label[24];
+  const services::adsb::OtherAirlineCounts rows[]={united,airlines};
+  const char* names[]={services::focus::current().code,"OA"};
+  const uint16_t colors[]={logicalColor(0,150,255),logicalColor(255,195,0),logicalColor(255,255,255)};
+  for(unsigned row=0;row<2;++row){
+    const int y=37+row*12;
+    s_draw->setTextColor(radar::kColorLabel,radar::kColorBackground);
+    s_draw->drawString(names[row],44,y);
+    snprintf(label,sizeof(label),"T:%u",rows[row].total());s_draw->drawString(label,78,y);
+    const unsigned values[]={rows[row].descending,rows[row].climbing,rows[row].unknown};
+    for(unsigned i=0;i<3;++i){
+      s_draw->setTextColor(colors[i],radar::kColorBackground);
+      snprintf(label,sizeof(label),"%u",values[i]);s_draw->drawString(label,112+i*36,y);
+    }
+  }
+  s_draw->setTextColor(radar::kColorLabel,radar::kColorBackground);
+  if(base_ms)snprintf(label,sizeof(label),"%s %lus",cached?"cached":"updated",(millis()-base_ms)/1000);
+  else snprintf(label,sizeof(label),"updating targets");
+  const auto status=feedStatus(millis()-(base_ms?base_ms:s_feed_wait_since));
+  const uint16_t badge=status==FeedStatus::Stale?logicalColor(170,0,0):
+                       status==FeedStatus::Delayed?logicalColor(155,110,0):radar::kColorBackground;
+  const int badge_width=s_draw->textWidth(label)+8;
+  s_draw->fillRect(120-badge_width/2,208,badge_width,11,badge);
+  s_draw->setTextColor(logicalColor(255,255,255),badge);
+  s_draw->drawString(label,120,210);
 }
 
 void applyTagStyle() {
@@ -431,48 +500,6 @@ int measureTagBlockWidth(const services::adsb::Aircraft& plane) {
   return max_w;
 }
 
-void drawAircraftTag(int x, int y, const services::adsb::Aircraft& plane) {
-  initTagLabelMetrics();
-  applyTagStyle();
-
-  const int line_h = s_draw->fontHeight();
-  const int block_w = measureTagBlockWidth(plane);
-  const int block_h = line_h * 3;
-  int ly = y - block_h / 2;
-
-  const int symbol_half =
-      radar::kAircraftNoseLenPx + radar::kAircraftTailHalfPx;
-  // West (left): tag toward center on the right; east (right): tag on the left.
-  const bool tag_on_right = x < radar::kCenterX;
-  int anchor_x = 0;
-  if (tag_on_right) {
-    anchor_x = x + symbol_half + radar::kAircraftLabelGapPx;
-    anchor_x = std::min(anchor_x, radar::kSize - block_w - 1);
-    s_draw->setTextDatum(textdatum_t::top_left);
-  } else {
-    anchor_x = x - symbol_half - radar::kAircraftLabelGapPx;
-    anchor_x = std::max(anchor_x, block_w + 1);
-    s_draw->setTextDatum(textdatum_t::top_right);
-  }
-  ly = std::max(1, std::min(ly, radar::kSize - block_h - 1));
-
-  if (plane.callsign[0] != '\0') {
-    s_draw->setTextColor(radar::kColorLabel, radar::kColorBackground);
-    s_draw->drawString(plane.callsign, anchor_x, ly);
-  }
-  ly += line_h;
-
-  if (plane.type[0] != '\0') {
-    s_draw->setTextColor(radar::kColorTagType, radar::kColorBackground);
-    s_draw->drawString(plane.type, anchor_x, ly);
-  }
-  ly += line_h;
-
-  if (plane.alt[0] != '\0') {
-    s_draw->setTextColor(radar::kColorTagAltitude, radar::kColorBackground);
-    s_draw->drawString(plane.alt, anchor_x, ly);
-  }
-}
 
 struct AircraftDrawItem {
   size_t index = 0;
@@ -482,6 +509,10 @@ struct AircraftDrawItem {
 };
 
 struct BeyondDotDrawItem {
+  uint8_t index=0;
+  bool other=false;
+  float heading=0;
+  services::adsb::AltitudeTrend trend = services::adsb::AltitudeTrend::Unknown;
   int x = 0;
   int y = 0;
   int dist_sq = 0;
@@ -511,21 +542,78 @@ void sortBeyondDotsFarFirst(BeyondDotDrawItem* items, size_t count) {
   }
 }
 
+void drawUnitedFlightLabels(const services::adsb::Aircraft* planes,const AircraftDrawItem* items,size_t item_count,
+                            const BeyondDotDrawItem* dots,size_t dot_count){
+  struct Label{char hex[7]={},text[12]={};LabelRect rect{};int tx=0,ty=0;bool placed=false;};
+  static Label previous[10];static unsigned previous_count=0;static LabelLayout layout;
+  Label labels[10];unsigned count=0;layout.reset();
+  layout.reserve({102,106,36,25}); // Airport name and center symbol.
+  for(size_t i=0;i<item_count;++i)layout.reserve({items[i].x-8,items[i].y-8,17,17});
+  for(size_t i=0;i<dot_count;++i)layout.reserve({dots[i].x-5,dots[i].y-5,11,11});
+  auto collect=[&](const services::adsb::Aircraft& plane,int x,int y){
+    if(count>=10 || plane.is_other_airline)return;
+    auto& l=labels[count];
+    if(!formatUnitedFlightLabel(plane.callsign,l.text,sizeof(l.text)))return;
+    std::strncpy(l.hex,plane.hex,6);l.tx=x;l.ty=y;++count;
+  };
+  for(size_t i=0;i<item_count;++i)collect(planes[items[i].index],items[i].x,items[i].y);
+  for(size_t i=0;i<dot_count;++i)collect(planes[dots[i].index],dots[i].x,dots[i].y);
+  // Stable identity ordering limits reshuffling as targets pass each other.
+  std::sort(labels,labels+count,[](const Label& a,const Label& b){return std::strcmp(a.hex,b.hex)<0;});
+  s_draw->setFont(&fonts::Font0);s_draw->setTextSize(1);
+  for(unsigned i=0;i<count;++i){auto& l=labels[i];const LabelRect* old=nullptr;
+    for(unsigned j=0;j<previous_count;++j)if(previous[j].placed && std::strcmp(previous[j].hex,l.hex)==0){old=&previous[j].rect;break;}
+    l.placed=layout.place(s_draw->textWidth(l.text)+4,s_draw->fontHeight()+4,l.tx,l.ty,l.rect,old);
+  }
+  // Connectors first; opaque label backgrounds keep all text unobscured.
+  for(unsigned i=0;i<count;++i){const auto& l=labels[i];if(!l.placed)continue;
+    const int ex=std::max(l.rect.x,std::min(l.tx,l.rect.x+l.rect.w-1));
+    const int ey=std::max(l.rect.y,std::min(l.ty,l.rect.y+l.rect.h-1));
+    const float dx=ex-l.tx,dy=ey-l.ty,length=std::sqrt(dx*dx+dy*dy);
+    if(length>8)s_draw->drawLine(l.tx+std::lround(dx*7/length),l.ty+std::lround(dy*7/length),ex,ey,logicalColor(100,115,135));
+  }
+  s_draw->setTextDatum(textdatum_t::top_left);s_draw->setTextColor(radar::kColorLabel,radar::kColorBackground);
+  for(unsigned i=0;i<count;++i){const auto& l=labels[i];if(!l.placed)continue;
+    s_draw->fillRect(l.rect.x,l.rect.y,l.rect.w,l.rect.h,radar::kColorBackground);
+    s_draw->drawString(l.text,l.rect.x+2,l.rect.y+2);
+  }
+  std::copy(labels,labels+count,previous);previous_count=count;
+}
+
 void drawAircraft() {
   initLabelMetrics();
 
   // Snapshot under the adsb lock (the fetch may run on another thread).
   static services::adsb::Aircraft planes[services::adsb::kMaxAircraft];
   unsigned long base_ms = 0;
+  bool cached=false;
   const size_t n = services::adsb::snapshotAircraft(
-      planes, services::adsb::kMaxAircraft, &base_ms);
+      planes, services::adsb::kMaxAircraft, &base_ms,&cached);
+  s_feed_snapshot_ms=base_ms;
+  if(!s_feed_wait_since)s_feed_wait_since=millis();
+
+  const auto center=services::location::snapshot();
+  if(s_history.setCenter(center.lat,center.lon)){
+    s_feed_wait_since=millis();
+    services::trail_store::restore(center.hub_index,s_history);
+    s_history_update_ms=0;
+  }
+  services::adsb::visitTrailFixes([](const services::adsb::TrailFix& f,uint8_t hub,void* context){
+    auto& history=*static_cast<trails::History*>(context);const uint32_t now=millis();
+    char hex[7];snprintf(hex,sizeof(hex),"%06lx",static_cast<unsigned long>(f.hex&0xffffff));
+    history.record(hex,services::adsb::fixLatitude(hub,f),services::adsb::fixLongitude(hub,f),
+                   now-services::adsb::fixAgeMs(f.tick,now),now,static_cast<uint8_t>(f.hex>>24),f.altitude_ft);
+  },&s_history,&s_history_update_ms);
 
   AircraftDrawItem items[services::adsb::kMaxAircraft];
   BeyondDotDrawItem dots[services::adsb::kMaxAircraft];
   size_t draw_count = 0;
   size_t dot_count = 0;
+  services::adsb::OtherAirlineCounts united_counts{};
 
   for (size_t i = 0; i < n; ++i) {
+    if(base_ms && millis()-base_ms>120000)continue;
+    if(planes[i].is_other_airline && !s_other_visible)continue;
     // Dead-reckoned position for smooth motion between fetches.
     float lat = 0.0f;
     float lon = 0.0f;
@@ -544,6 +632,7 @@ void drawAircraft() {
       items[draw_count].x = x;
       items[draw_count].y = y;
       items[draw_count].dist_sq = distSqFromCenter(x, y);
+      if(!planes[i].is_other_airline)united_counts.add(planes[i].trend);
       ++draw_count;
       continue;
     }
@@ -553,15 +642,30 @@ void drawAircraft() {
     if (!beyondRingEdgeDotFromLatLon(lat, lon, &dot_x, &dot_y)) {
       continue;
     }
+    dots[dot_count].index=static_cast<uint8_t>(i);
+    dots[dot_count].heading=planes[i].nose_deg;
+    dots[dot_count].other=planes[i].is_other_airline;
+    dots[dot_count].trend = planes[i].trend;
     dots[dot_count].x = dot_x;
     dots[dot_count].y = dot_y;
     dots[dot_count].dist_sq = distSqFromCenter(dot_x, dot_y);
+    if(!planes[i].is_other_airline)united_counts.add(planes[i].trend);
     ++dot_count;
   }
 
+  drawHistoryTrails(planes,n,base_ms);
+  for (size_t d=0; d<draw_count; ++d) {
+    drawHistoryConnection(planes[items[d].index],items[d].x,items[d].y,base_ms);
+  }
+  // Trail-only mode hides aircraft triangles, rim dots and their data tags.
+  // The history collection and recent-fix connections continue in both modes.
+  const auto trail_count=services::adsb::otherAirlineCounts();
+
+
   sortBeyondDotsFarFirst(dots, dot_count);
   for (size_t d = 0; d < dot_count; ++d) {
-    drawBeyondRingDot(dots[d].x, dots[d].y);
+    if(dots[d].other)drawOtherHeadingMarker(dots[d].x,dots[d].y,dots[d].heading,trendColor(dots[d].trend));
+    else drawBeyondRingDot(dots[d].x,dots[d].y,dots[d].trend);
   }
 
   sortDrawItemsFarFirst(items, draw_count);
@@ -569,14 +673,14 @@ void drawAircraft() {
     const size_t i = items[d].index;
     const int x = items[d].x;
     const int y = items[d].y;
-    drawSpeedVector(x, y, planes[i].nose_deg, planes[i].track_deg,
-                    planes[i].gs_knots, radar::kColorTrackVector);
-    drawHeadingTriangle(x, y, planes[i].nose_deg, radar::kColorAircraft);
+    const auto trend=planes[i].trend;
+    if(planes[i].is_other_airline)drawOtherHeadingMarker(x,y,planes[i].nose_deg,trendColor(trend));
+    else drawHeadingTriangle(x,y,planes[i].nose_deg,trendColor(trend));
   }
-  for (size_t d = 0; d < draw_count; ++d) {
-    const size_t i = items[d].index;
-    drawAircraftTag(items[d].x, items[d].y, planes[i]);
-  }
+  if(showUnitedFlightLabels(draw_count+dot_count))
+    drawUnitedFlightLabels(planes,items,draw_count,dots,dot_count);
+
+  drawCounts(united_counts,trail_count,base_ms,cached);
 }
 
 void applyCardinalStyle() {
@@ -631,18 +735,16 @@ void drawGridRing(int cx, int cy, int r, uint16_t color) {
   }
 }
 
-void drawRings(int cx, int cy, int outer_radius) {
-  for (int i = 1; i <= radar::kRingCount; ++i) {
-    const int r = (outer_radius * i) / radar::kRingCount;
-    drawGridRing(cx, cy, r, radar::kColorGrid);
+// Offline Natural Earth maps: water fill plus shoreline/river strokes.
+// Compact spans avoid a second framebuffer and costly polygon scans.
+void drawShoreline(){
+  const auto hub=services::location::snapshot().hub_index;
+  const auto& map=data::hub_water::kMaps[hub];
+  const uint16_t water=logicalColor(12,32,48),shore=logicalColor(56,80,96);
+  for(unsigned i=0;i<map.count;++i){
+    const auto& span=data::hub_water::kSpans[map.offset+i];
+    s_draw->drawFastHLine(span.x,span.y,span.length,span.kind==1?water:shore);
   }
-}
-
-void drawCrosshairs(int cx, int cy, int radius, uint16_t color) {
-  s_draw->drawWideLine(cx, cy - radius, cx, cy + radius,
-                       radar::kGridStrokeHalfWidth, color);
-  s_draw->drawWideLine(cx - radius, cy, cx + radius, cy,
-                       radar::kGridStrokeHalfWidth, color);
 }
 
 void drawCenterDot(int cx, int cy) {
@@ -655,10 +757,7 @@ void drawCardinalLabels() {
   const int edge = radar::kSize - 1;
 
   drawCardinalLabel("N", cx, radar::kCardinalNorthOffsetY, textdatum_t::top_center);
-  drawCardinalLabel("S", cx, edge + radar::kCardinalSouthOffsetY,
-                    textdatum_t::bottom_center);
-  drawCardinalLabel("W", 0, cy, textdatum_t::middle_left);
-  drawCardinalLabel("E", edge, cy, textdatum_t::middle_right);
+  // North only: the shoreline and center establish orientation.
 }
 
 int scaleLabelAnchorX(int cx, int outer_radius) {
@@ -668,8 +767,14 @@ int scaleLabelAnchorX(int cx, int outer_radius) {
 void drawScaleLabel(int cx, int cy, int outer_radius) {
   char scale_label[12];
   radar::formatCurrentRing3Label(scale_label, sizeof(scale_label));
-  drawScaleLabelWithBackground(scale_label,
-                               scaleLabelAnchorX(cx, outer_radius), cy);
+  // Full-size bitmap type stays crisp on240px and is drawn above trail strokes.
+  s_draw->setFont(&fonts::Font2);
+  s_draw->setTextSize(1);
+  const int width=s_draw->textWidth(scale_label)+10;
+  s_draw->fillRect(cx-width/2,219,width,19,radar::kColorBackground);
+  s_draw->setTextColor(logicalColor(255,255,255),radar::kColorBackground);
+  s_draw->setTextDatum(textdatum_t::bottom_center);
+  s_draw->drawString(scale_label,cx,236);
 }
 
 template <typename Gfx>
@@ -682,13 +787,17 @@ void drawStaticGrid(Gfx& gfx) {
   const int grid_r = radar::kGridOuterRadius;
 
   gfx.fillScreen(radar::kColorBackground);
-  drawRings(cx, cy, grid_r);
-  drawCrosshairs(cx, cy, grid_r, radar::kColorGrid);
-  initPalette();
+  drawShoreline();
+  s_draw->drawCircle(cx,cy,grid_r/2,radar::kColorGrid);
   runway::drawLargeAirportRunways(gfx);
   drawCenterDot(cx, cy);
   drawCardinalLabels();
   drawScaleLabel(cx, cy, grid_r);
+  gfx.setFont(&fonts::Font2);
+  gfx.setTextSize(1);
+  gfx.setTextColor(radar::kColorLabel,radar::kColorBackground);
+  gfx.setTextDatum(textdatum_t::top_center);
+  gfx.drawString(services::location::hubCode(),cx,18);
   gfx.setTextDatum(textdatum_t::top_left);
 }
 
@@ -705,20 +814,93 @@ bool ensureFrameSprite() {
   return true;
 }
 
+void drawColorKey(lgfx::LovyanGFX& gfx) {
+  const DrawScope scope(gfx);
+  gfx.fillScreen(radar::kColorBackground);
+  gfx.setFont(&fonts::Font2);
+  gfx.setTextSize(1);
+  gfx.setTextColor(radar::kColorLabel, radar::kColorBackground);
+  gfx.setTextDatum(textdatum_t::middle_center);
+  gfx.drawString("COLOR KEY",120,26);
+  const services::adsb::AltitudeTrend trends[]={services::adsb::AltitudeTrend::Descending,
+      services::adsb::AltitudeTrend::Climbing,services::adsb::AltitudeTrend::Unknown};
+  const char* trend_labels[]={"Descending / arriving*","Climbing / departing*","No clear trend / data"};
+  gfx.setFont(&fonts::Font0);
+  for(int row=0;row<3;++row){
+    const int y=56+row*23;
+    gfx.fillTriangle(42,y-5,38,y+4,46,y+4,trendColor(trends[row]));
+    gfx.setTextColor(radar::kColorLabel,radar::kColorBackground);
+    gfx.setTextDatum(textdatum_t::middle_left);
+    gfx.drawString(trend_labels[row],57,y);
+  }
+  gfx.setTextDatum(textdatum_t::middle_center);
+  gfx.drawString("2/20; majority, tie: latest",120,116);
+  gfx.drawString("FILTER: 1,000-30,000 AGL~",120,127);
+  gfx.drawString("TRAILS: LAST ALTITUDE",120,141);
+  const char* labels[]={"Blue: <2,000 AGL","Gold: >10,000 MSL","Level / unknown: white"};
+  for(int row=0;row<3;++row){
+    const int y=158+row*17;
+    gfx.drawWideLine(40,y,52,y,1.5f,trailTrendColor(trends[row]));
+    gfx.setTextDatum(textdatum_t::middle_left);
+    gfx.drawString(labels[row],62,y);
+  }
+  gfx.setTextDatum(textdatum_t::middle_center);
+  gfx.drawString("2 clicks: OA hollow arrows",120,207);
+  gfx.drawString("30s yellow; >60s red",120,219);
+  gfx.drawString("adsb.fi",120,230);
+}
+
 // Double-buffered frame: composite the grid AND aircraft into the off-screen
 // sprite, then blit it to the panel in a single pushSprite. Because the panel
 // is updated in one pass, labels never show an erase/redraw gap — no flicker.
+void drawFeedAgeRing(){
+  const uint32_t baseline=s_feed_snapshot_ms?s_feed_snapshot_ms:s_feed_wait_since;
+  if(!baseline)return;
+  const auto status=feedStatus(millis()-baseline);
+  if(status==FeedStatus::Fresh)return;
+  const auto color=status==FeedStatus::Stale?logicalColor(255,0,0):logicalColor(255,220,0);
+  for(int radius=117;radius<=119;++radius)s_draw->drawCircle(120,120,radius,color);
+}
+
 void renderFrame() {
+  if (s_legend_visible) {
+    drawColorKey(s_frame);
+    s_frame.pushSprite(0, 0);
+    return;
+  }
   drawStaticGrid(s_frame);  // opens its own DrawScope(s_frame)
   {
     const DrawScope scope(s_frame);
     drawAircraft();
+    drawScaleLabel(radar::kCenterX,radar::kCenterY,radar::kGridOuterRadius);
+    drawFeedAgeRing();
   }
   s_frame.pushSprite(0, 0);
   tft.setTextDatum(textdatum_t::top_left);
 }
 
 }  // namespace
+
+void radarDisplayUnitedSplash() {
+  tft.fillScreen(logicalColor(0,12,34));
+  const uint16_t white=logicalColor(255,255,255);
+  if(services::focus::selected!=0){
+    tft.setTextSize(1);tft.setTextDatum(textdatum_t::middle_center);
+    tft.setTextColor(white);tft.setFont(&fonts::Font4);
+    tft.drawString(services::focus::current().name,120,105);
+    tft.setFont(&fonts::Font2);tft.drawString("AIRLINE RADAR",120,140);
+    tft.setTextDatum(textdatum_t::top_left);return;
+  }
+  // United logo for the United focus.
+  tft.fillRect(42,30,156,156,logicalColor(0,50,160));
+  for(const auto& span:data::united_splash::kSpans){
+    tft.drawFastHLine(42+span.x*2,30+span.y*2,span.length*2,white);
+    tft.drawFastHLine(42+span.x*2,31+span.y*2,span.length*2,white);
+  }
+  tft.setTextSize(1);tft.setTextDatum(textdatum_t::middle_center);
+  tft.setTextColor(white);tft.setFont(&fonts::Font4);tft.drawString("UNITED",120,210);
+  tft.setTextDatum(textdatum_t::top_left);
+}
 
 void radarDisplayDraw() {
   initPalette();
@@ -730,11 +912,20 @@ void radarDisplayDraw() {
   }
 
   // Fallback when the sprite can't be allocated: draw straight to the panel.
+  if (s_legend_visible) { drawColorKey(tft); return; }
   const DrawScope scope(tft);
   drawStaticGrid(tft);
   drawAircraft();
+  drawScaleLabel(radar::kCenterX,radar::kCenterY,radar::kGridOuterRadius);
+    drawFeedAgeRing();
   tft.setTextDatum(textdatum_t::top_left);
 }
+
+bool radarDisplayMarkersVisible() { return s_other_visible; }
+void radarDisplayToggleMarkers() { s_other_visible = !s_other_visible; }
+
+bool radarDisplayLegendVisible() { return s_legend_visible; }
+void radarDisplayToggleLegend() { s_legend_visible = !s_legend_visible; }
 
 void radarDisplayRefreshAircraft() {
   initPalette();

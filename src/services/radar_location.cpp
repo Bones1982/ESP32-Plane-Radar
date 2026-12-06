@@ -5,6 +5,8 @@
 #include <cstring>
 
 #include "config.h"
+#include "services/united_hubs.h"
+#include <freertos/FreeRTOS.h>
 
 namespace services::location {
 
@@ -14,6 +16,9 @@ constexpr char kPrefsNamespace[] = "radar";
 constexpr char kKeyLat[] = "lat";
 constexpr char kKeyLon[] = "lon";
 
+portMUX_TYPE s_center_mux = portMUX_INITIALIZER_UNLOCKED;
+uint32_t s_revision=0;
+uint8_t s_hub_index=0;
 double s_lat = config::kDefaultRadarLat;
 double s_lon = config::kDefaultRadarLon;
 
@@ -34,14 +39,19 @@ bool validLatLon(double lat, double lon) {
   return lat >= -90.0 && lat <= 90.0 && lon >= -180.0 && lon <= 180.0;
 }
 
+void updateRuntime(double lat,double lon,uint8_t hub) {
+  portENTER_CRITICAL(&s_center_mux);
+  s_lat=lat;s_lon=lon;s_hub_index=hub;++s_revision;
+  portEXIT_CRITICAL(&s_center_mux);
+}
+
 void persist(double lat, double lon) {
   Preferences prefs;
   prefs.begin(kPrefsNamespace, false);
   prefs.putDouble(kKeyLat, lat);
   prefs.putDouble(kKeyLon, lon);
   prefs.end();
-  s_lat = lat;
-  s_lon = lon;
+  updateRuntime(lat,lon,s_hub_index);
 }
 
 }  // namespace
@@ -53,16 +63,26 @@ void init() {
     const double lat = prefs.getDouble(kKeyLat, config::kDefaultRadarLat);
     const double lon = prefs.getDouble(kKeyLon, config::kDefaultRadarLon);
     if (validLatLon(lat, lon)) {
-      s_lat = lat;
-      s_lon = lon;
+      updateRuntime(lat,lon,0);
     }
   }
   prefs.end();
 }
 
-double lat() { return s_lat; }
-
-double lon() { return s_lon; }
+Center snapshot() {
+  portENTER_CRITICAL(&s_center_mux);
+  Center result{s_lat,s_lon,s_revision,s_hub_index};
+  portEXIT_CRITICAL(&s_center_mux);
+  return result;
+}
+double lat() { return snapshot().lat; }
+double lon() { return snapshot().lon; }
+void selectHub(uint8_t index) {
+  if(index>=hubs::kHubCount)return;
+  const auto& hub=hubs::kHubs[index];
+  updateRuntime(hub.lat,hub.lon,index);
+}
+const char* hubCode() {return hubs::kHubs[snapshot().hub_index].code;}
 
 bool saveFromStrings(const char* lat_str, const char* lon_str) {
   double lat = 0.0;
@@ -84,8 +104,7 @@ void clear() {
   prefs.remove(kKeyLat);
   prefs.remove(kKeyLon);
   prefs.end();
-  s_lat = config::kDefaultRadarLat;
-  s_lon = config::kDefaultRadarLon;
+  updateRuntime(config::kDefaultRadarLat,config::kDefaultRadarLon,0);
 }
 
 }  // namespace services::location

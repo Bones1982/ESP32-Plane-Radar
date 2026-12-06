@@ -1,9 +1,16 @@
 #pragma once
+#include <cstdint>
 
 namespace services::location {
 
 /** Load saved lat/lon from NVS, or use config defaults. Call once before WiFi setup. */
 void init();
+struct Center {double lat,lon;uint32_t revision;uint8_t hub_index;};
+/** Coherent center snapshot for background fetches. */
+Center snapshot();
+/** Change hubs for this session without rewriting saved Wi-Fi/location settings. */
+void selectHub(uint8_t index);
+const char* hubCode();
 
 /** Factory defaults when nothing is stored (also used for portal field prefill). */
 double lat();

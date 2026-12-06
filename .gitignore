@@ -4,3 +4,24 @@ release/
 .vscode/c_cpp_properties.json
 .vscode/launch.json
 .vscode/ipch
+
+# Local tooling, credentials, device dumps and private diagnostics
+.DS_Store
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+secrets*
+credentials*
+*.log
+*.elf
+*.map
+*.bin
+*.bin.sha256
+*.zip
+work/
+outputs/
+dist/
+backups/
+private/

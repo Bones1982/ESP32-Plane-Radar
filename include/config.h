@@ -25,7 +25,8 @@ constexpr unsigned long kWifiReconnectIntervalMs = 15000;
 
 // --- BOOT button (ESP32-C3 Super Mini, active LOW) ---
 constexpr gpio_num_t kBootPin = GPIO_NUM_9;
-constexpr unsigned long kBootResetHoldMs = 3000UL;
+constexpr unsigned long kBootKeyHoldMs = 3000UL;
+constexpr unsigned long kBootResetHoldMs = 10000UL;
 /** Ignore BOOT taps shorter than this (debounce). */
 constexpr unsigned long kBootTapMinMs = 40UL;
 
@@ -44,9 +45,9 @@ constexpr uint32_t kDisplaySpiWriteHz = 40000000;
 constexpr bool kDisplayInvert = true;
 constexpr bool kDisplayRgbOrder = true;
 
-// --- Radar center defaults (overridden via WiFi setup portal) ---
-constexpr double kDefaultRadarLat = 52.3676;
-constexpr double kDefaultRadarLon = 4.9041;
+// --- Legacy center defaults (airline flagship selected at startup) ---
+constexpr double kDefaultRadarLat = 41.9769403;
+constexpr double kDefaultRadarLon = -87.9081497;
 
 /** Poll adsb.fi (API public limit: 1 req/s). */
 constexpr unsigned long kAdsbFetchIntervalMs = 5000;
@@ -58,6 +59,11 @@ constexpr unsigned long kRadarRedrawIntervalMs = 250;
 constexpr float kAdsbFetchRadiusScale = 1.0f;
 /** false = hide aircraft with alt_baro "ground"; true = show them too. */
 constexpr bool kAdsbShowGroundAircraft = false;
+
+// Estimated AGL limits, applied to selected-airline targets and trails.
+constexpr int kAdsbMinimumAltitudeFt = 1000;
+constexpr int kAdsbMaximumAltitudeFt = 30000;
+constexpr bool kDefaultUseMiles = true;
 
 // --- UI colors (RGB565) — status screens ---
 constexpr uint16_t kColorBlack = 0x0000;

@@ -1,4 +1,5 @@
 #include "services/wifi_setup.h"
+#include "services/hold_gesture.h"
 
 #include <WiFi.h>
 #include <WiFiManager.h>
@@ -16,6 +17,7 @@
 
 #include "config.h"
 #include "services/radar_location.h"
+#include "services/airline_focus.h"
 #include "ui/radar_range.h"
 #include "ui/status_screens.h"
 
@@ -23,7 +25,8 @@ portMUX_TYPE s_boot_mux = portMUX_INITIALIZER_UNLOCKED;
 volatile bool s_boot_tap_pending = false;
 volatile bool s_boot_is_down = false;
 volatile unsigned long s_boot_down_ms = 0;
-bool s_long_press_handled = false;
+services::HoldGesture s_boot_hold;
+volatile bool s_boot_key_pending=false;
 bool s_boot_interrupt_attached = false;
 
 void IRAM_ATTR onBootButtonIsr() {
@@ -35,7 +38,7 @@ void IRAM_ATTR onBootButtonIsr() {
     s_boot_down_ms = now;
   } else if (s_boot_is_down) {
     const unsigned long held = now - s_boot_down_ms;
-    if (held >= config::kBootTapMinMs && held < config::kBootResetHoldMs) {
+    if (held >= config::kBootTapMinMs && held < config::kBootKeyHoldMs) {
       s_boot_tap_pending = true;
     }
     s_boot_is_down = false;
@@ -62,63 +65,12 @@ constexpr char kPrefsForcePortalKey[] = "portal";
 bool s_force_config_portal = false;
 WiFiManager s_wm;
 bool s_wm_configured = false;
+WiFiManagerParameter s_focus("focus","Airline: UA, DL, AA, WN, B6, AS","UA",3);
+
 
 void ensureWifiManager();
-void startLanWebPortal();
 void stopLanWebPortal();
 bool wifiLinkUp();
-
-constexpr int kCoordParamLen = 20;
-constexpr char kCoordInputAttrs[] =
-    " type=\"number\" step=\"0.000001\"";
-
-WiFiManagerParameter s_param_lat("radar_lat", "Latitude (deg)", "0",
-                                kCoordParamLen, kCoordInputAttrs);
-WiFiManagerParameter s_param_lon("radar_lon", "Longitude (deg)", "0",
-                                kCoordParamLen, kCoordInputAttrs);
-
-char s_miles_checkbox_attrs[32] = "type=\"checkbox\"";
-WiFiManagerParameter s_param_miles("use_miles", "Display distances in miles", "T", 2,
-                                   s_miles_checkbox_attrs, WFM_LABEL_AFTER);
-
-char s_runways_checkbox_attrs[32] = "type=\"checkbox\"";
-WiFiManagerParameter s_param_runways("show_runways", "Show airport runways", "T", 2,
-                                     s_runways_checkbox_attrs, WFM_LABEL_AFTER);
-
-void refreshPortalParamValues() {
-  char lat_buf[kCoordParamLen + 1];
-  char lon_buf[kCoordParamLen + 1];
-  snprintf(lat_buf, sizeof(lat_buf), "%.6f", services::location::lat());
-  snprintf(lon_buf, sizeof(lon_buf), "%.6f", services::location::lon());
-  s_param_lat.setValue(lat_buf, kCoordParamLen);
-  s_param_lon.setValue(lon_buf, kCoordParamLen);
-  snprintf(s_miles_checkbox_attrs, sizeof(s_miles_checkbox_attrs), "type=\"checkbox\"%s",
-           ui::radar::useMiles() ? " checked" : "");
-  s_param_miles.setValue("T", 2);
-  snprintf(s_runways_checkbox_attrs, sizeof(s_runways_checkbox_attrs),
-           "type=\"checkbox\"%s", ui::radar::showRunways() ? " checked" : "");
-  s_param_runways.setValue("T", 2);
-}
-
-void onPortalParamsSaved() {
-  if (!services::location::saveFromStrings(s_param_lat.getValue(),
-                                           s_param_lon.getValue())) {
-    Serial.println("Invalid lat/lon in portal — keeping previous location");
-  }
-  ui::radar::saveMilesFromPortal(s_param_miles.getValue());
-  ui::radar::saveRunwaysFromPortal(s_param_runways.getValue());
-
-  refreshPortalParamValues();
-}
-
-void attachPortalParams(WiFiManager& wm) {
-  refreshPortalParamValues();
-  wm.addParameter(&s_param_lat);
-  wm.addParameter(&s_param_lon);
-  wm.addParameter(&s_param_miles);
-  wm.addParameter(&s_param_runways);
-  wm.setSaveParamsCallback(onPortalParamsSaved);
-}
 
 void markForceConfigPortal() {
   s_force_config_portal = true;
@@ -227,28 +179,34 @@ void ensureWifiManager() {
                            IPAddress(255, 255, 255, 0));
   s_wm.setHostname(config::kPortalHostname);
   s_wm.setAPCallback(onConfigPortalApStarted);
-  attachPortalParams(s_wm);
+  // Register these guards before WiFiManager's own handlers (first match wins).
+  // No upload callback is installed, so browser file contents never reach Update.
+  s_wm.setShowPassword(false);
+  s_wm.setShowInfoUpdate(false);
+  s_wm.setWebServerCallback([](){
+    auto deny=[](){s_wm.server->send(403,"text/plain","Firmware updates are USB-only.");};
+    s_wm.server->on("/update",HTTP_ANY,deny);
+    s_wm.server->on("/u",HTTP_ANY,deny);
+  });
+  s_focus.setValue(services::focus::current().code,3);
+  s_wm.addParameter(&s_focus);
+  s_wm.setSaveParamsCallback([](){
+    char code[3]={}; const char* value=s_focus.getValue();
+    for(unsigned i=0;i<2 && value[i];++i)code[i]=std::toupper(static_cast<unsigned char>(value[i]));
+    if(services::focus::select(code)){
+      Preferences prefs;if(prefs.begin("airline_focus",false)){
+        prefs.putString("code",services::focus::current().code);prefs.end();
+      }
+    }
+  });
+  // Hub centers/range/overlay remain preset.
+  const char* menu[]={"wifi","exit"};
+  s_wm.setMenu(menu,2);
+  s_wm.setShowStaticFields(false);
+  s_wm.setShowDnsFields(false);
   s_wm_configured = true;
 }
 
-void startLanWebPortal() {
-  if (!wifiLinkUp() || s_wm.getWebPortalActive() ||
-      s_wm.getConfigPortalActive()) {
-    return;
-  }
-  refreshPortalParamValues();
-  WiFi.mode(WIFI_STA);
-  s_wm.setConfigPortalBlocking(false);
-#ifdef WM_MDNS
-  MDNS.end();
-  if (MDNS.begin(config::kPortalHostname)) {
-    MDNS.addService("http", "tcp", 80);
-  }
-#endif
-  s_wm.startWebPortal();
-  Serial.printf("LAN config: http://%s.local or http://%s\n",
-                config::kPortalHostname, WiFi.localIP().toString().c_str());
-}
 
 void stopLanWebPortal() {
   if (!s_wm.getWebPortalActive()) {
@@ -400,27 +358,23 @@ bool bootButtonConsumeTap() {
   return tap;
 }
 
-void bootButtonPollLongPress() {
-  if (wifiBootButtonPressed()) {
-    portENTER_CRITICAL(&s_boot_mux);
-    if (!s_boot_is_down) {
-      s_boot_is_down = true;
-      s_boot_down_ms = millis();
-    }
-    const unsigned long down_ms = s_boot_down_ms;
-    portEXIT_CRITICAL(&s_boot_mux);
+bool bootButtonConsumeKeyHold(){
+  portENTER_CRITICAL(&s_boot_mux);
+  const bool pending=s_boot_key_pending;s_boot_key_pending=false;
+  portEXIT_CRITICAL(&s_boot_mux);return pending;
+}
 
-    if (!s_long_press_handled &&
-        millis() - down_ms >= config::kBootResetHoldMs) {
-      s_long_press_handled = true;
-      Serial.println("BOOT held — resetting WiFi");
-      wifiResetCredentialsAndReboot();
-    }
-  } else {
-    portENTER_CRITICAL(&s_boot_mux);
-    s_boot_is_down = false;
-    portEXIT_CRITICAL(&s_boot_mux);
-    s_long_press_handled = false;
+void bootButtonPollLongPress() {
+  const bool down=wifiBootButtonPressed();const uint32_t now=millis();
+  portENTER_CRITICAL(&s_boot_mux);
+  if(down && !s_boot_is_down){s_boot_is_down=true;s_boot_down_ms=now;}
+  const auto action=s_boot_hold.update(down,down?now-s_boot_down_ms:0,
+                                      config::kBootKeyHoldMs,config::kBootResetHoldMs);
+  if(action==services::HoldAction::Key)s_boot_key_pending=true;
+  if(!down)s_boot_is_down=false;
+  portEXIT_CRITICAL(&s_boot_mux);
+  if(action==services::HoldAction::ResetWifi){
+    Serial.println("BOOT held 10 seconds — resetting WiFi");wifiResetCredentialsAndReboot();
   }
 }
 
@@ -438,18 +392,10 @@ bool wifiReconnect() {
 }
 
 void wifiLoop() {
-  ensureWifiManager();
-  if (wifiLinkUp()) {
-    if (!s_wm.getWebPortalActive() && !s_wm.getConfigPortalActive()) {
-      startLanWebPortal();
-    }
-    if (s_wm.getWebPortalActive() || s_wm.getConfigPortalActive()) {
-      bootButtonPollLongPress();
-      s_wm.process();
-    }
-  } else {
-    stopLanWebPortal();
-  }
+  // Provisioning runs only in openConfigPortal(), never on the normal LAN.
+  // Physical BOOT hold (10s) clears credentials and reopens provisioning.
+  if(wifiLinkUp() && s_wm.getConfigPortalActive())s_wm.stopConfigPortal();
+  stopLanWebPortal();
 }
 
 bool wifiSetupConnect() {
