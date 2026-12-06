@@ -567,7 +567,7 @@ bool fetchHub(uint8_t hub_index,float fetch_radius_km){
   if(request_center.hub_index==hub_index)publish(parsed,n,parsed_trails,nt,hub_index,report_ms,request_center.revision);
   trail_store::cacheTargets(hub_index,parsed,n,report_ms);
   unsigned united_targets=0;for(size_t i=0;i<n;++i)united_targets+=!parsed[i].is_other_airline;
-  Serial.printf("adsb.fi hub %s: %u United targets / %u United trail fixes (from %u)\n",
+  Serial.printf("adsb.fi hub %s: %u selected-airline targets / %u selected-airline trail fixes (from %u)\n",
                 hubs::kHubs[hub_index].code,united_targets,static_cast<unsigned>(nt),total);
   Serial.printf("OA %s: %u descending / %u climbing / %u unknown\n",hubs::kHubs[hub_index].code,airliners.descending,airliners.climbing,airliners.unknown);
   return true;

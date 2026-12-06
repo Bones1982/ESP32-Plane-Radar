@@ -1,3 +1,3 @@
-# instructions
+# Assembly and printing
 
-Reserved for reviewed housing files and instructions. No model files are published in this initial source commit.
+[Assembly guide](ASSEMBLY.md) · [Print settings](PRINT-SETTINGS.md) · [Download packages](../downloads/README.md)

@@ -25,7 +25,7 @@ void refresh(){
     || (last_success && now-last_success<1800000))return;
  last_attempt=now;
  WiFiClientSecure client;client.setCACert(kWeatherRootCa);client.setHandshakeTimeout(8);
- HTTPClient http;http.setConnectTimeout(4000);http.setTimeout(6000);
+ HTTPClient http;http.useHTTP10(true);http.setConnectTimeout(4000);http.setTimeout(6000);
  String url="https://aviationweather.gov/api/data/metar?ids=";
  for(unsigned hub=0;hub<hubs::kHubCount;++hub){if(hub)url+=",";url+=hubs::icao(hub);}
  url+="&format=json";
@@ -33,10 +33,11 @@ void refresh(){
  http.setUserAgent("AirlineRadar/1.0");
  const int code=http.GET();
  if(code!=200){Serial.printf("AGL weather: HTTP %d; standard pressure where unavailable\n",code);http.end();client.stop();return;}
- String body=http.getString();http.end();client.stop();
  JsonDocument filter;filter[0]["icaoId"]=true;filter[0]["altim"]=true;filter[0]["obsTime"]=true;
  JsonDocument doc;
- if(deserializeJson(doc,body,DeserializationOption::Filter(filter))){Serial.println("AGL weather: invalid response");return;}
+ const auto error=deserializeJson(doc,http.getStream(),DeserializationOption::Filter(filter));
+ http.end();client.stop();
+ if(error){Serial.printf("AGL weather: invalid response (%s)\n",error.c_str());return;}
  unsigned count=0;
  for(JsonObject record:doc.as<JsonArray>()){
   const char* id=record["icaoId"]|"";const float p=record["altim"]|0.0f;

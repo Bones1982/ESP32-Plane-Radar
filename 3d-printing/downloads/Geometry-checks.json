@@ -1,0 +1,79 @@
+{
+  "UA": {
+    "closed_mesh": true,
+    "one_solid": true,
+    "dock_matches_supplied_base": true,
+    "size_mm": [
+      110.0,
+      90.0,
+      25.459999
+    ],
+    "volume_mm3": 231264.52931995306
+  },
+  "DL": {
+    "closed_mesh": true,
+    "one_solid": true,
+    "dock_matches_supplied_base": true,
+    "size_mm": [
+      110.0,
+      90.0,
+      25.46
+    ],
+    "volume_mm3": 231153.31821581433
+  },
+  "AA": {
+    "closed_mesh": true,
+    "one_solid": true,
+    "dock_matches_supplied_base": true,
+    "size_mm": [
+      110.0,
+      90.0,
+      25.46
+    ],
+    "volume_mm3": 231076.93581331027
+  },
+  "WN": {
+    "closed_mesh": true,
+    "one_solid": true,
+    "dock_matches_supplied_base": true,
+    "size_mm": [
+      110.0,
+      90.0,
+      25.46
+    ],
+    "volume_mm3": 231347.398438283
+  },
+  "B6": {
+    "closed_mesh": true,
+    "one_solid": true,
+    "dock_matches_supplied_base": true,
+    "size_mm": [
+      110.0,
+      90.0,
+      25.46
+    ],
+    "volume_mm3": 231120.36858735586
+  },
+  "AS": {
+    "closed_mesh": true,
+    "one_solid": true,
+    "dock_matches_supplied_base": true,
+    "size_mm": [
+      110.0,
+      90.0,
+      25.46
+    ],
+    "volume_mm3": 231122.33766709676
+  },
+  "Blank": {
+    "closed_mesh": true,
+    "one_solid": true,
+    "dock_matches_supplied_base": true,
+    "size_mm": [
+      110.0,
+      90.0,
+      24.0
+    ],
+    "volume_mm3": 229375.75854432755
+  }
+}

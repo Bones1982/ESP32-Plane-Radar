@@ -1,3 +1,11 @@
+# Latest public update
+
+- One firmware for all six airline choices; the saved selection controls the startup logo.
+- Triple-click opens airline selection. Single-click browses, double-click saves/restarts, triple-click cancels. Hold three seconds for the color key.
+- Add general trifold with repository link/QR and contact note; publish Centauri Carbon and generic Bambu Studio ZIPs with all airline bases plus blank.
+- Clarify the exact SuperMini required by the printed housing, separately from possible firmware compatibility with other boards.
+- Stream filtered METAR JSON rather than allocating the full multi-airport response on the C3.
+
 # Changes from the original radar
 
 ## Public airline version — public01

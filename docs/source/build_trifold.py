@@ -50,7 +50,7 @@ def qr():
  widget=QrCodeWidget(REPO);b=widget.getBounds();size=86
  d=Drawing(size,size,transform=[size/(b[2]-b[0]),0,0,size/(b[3]-b[1]),0,0]);d.add(widget);return d
 faq=[P('Quick fixes','title'),P('Check these first if setup, Wi-Fi or the display is not behaving as expected.','deck'),
- Q('No PlaneRadar-Setup network?','A configured unit reconnects directly. To change Wi-Fi or airline, hold BOOT about <b>10 seconds</b>. Configure one unit at a time.'),
+ Q('No PlaneRadar-Setup network?','A configured unit reconnects directly. To change Wi-Fi, hold BOOT about <b>10 seconds</b>. Change airline with three quick clicks. Configure one unit at a time.'),
  Q('Phone says "No internet"?','That is normal on the temporary setup network. Stay connected and open <b>http://192.168.4.1</b>. Use http, not https.'),
  Q('Setup page will not open?','Rejoin PlaneRadar-Setup and try another browser. Temporarily pause a VPN or automatic mobile-data switching if it interferes; restore it afterward.'),
  Q('Wi-Fi connection fails?','Check the password, move nearer the router and use <b>2.4 GHz</b>. A combined-band router must allow 2.4 GHz clients. Networks requiring browser sign-in are not suitable.'),
@@ -60,13 +60,13 @@ faq=[P('Quick fixes','title'),P('Check these first if setup, Wi-Fi or the displa
  P('<b>When asking for help:</b> include the airline, airport, update age/ring color and a screen photo. Disconnect USB before taking wiring photos. Never share passwords.','small')]
 back=[P('Help & project files','title'),P('The repository is the home for setup guidance, source code and project documentation.','deck'),
  H('Project repository'),P('<link href="'+REPO+'" color="#137C88"><b>github.com/Bones1982/<br/>ESP32-Plane-Radar</b></link>'),qr(),P('Scan to open the repository.','small'),
- P('Find the full user guide, FAQ, airport cycles, parts list and wiring diagram. Dedicated folders are reserved for printing files, CAD, assembly instructions and photographs. Model/photo files may still be pending.'),
- H('Restart or change settings'),P('Unplugging and reconnecting USB restarts the radar <b>without erasing Wi-Fi</b>. Trail history starts fresh. To change Wi-Fi or airline, hold BOOT <b>10 seconds</b>, then repeat setup; you must re-enter Wi-Fi.'),
+ P('Find the full user guide, FAQ, airport cycles, parts list and wiring diagram. Printing packages and assembly guidance are in the repository. <b>For additional airlines, contact Brett Bonner.</b>'),
+ H('Restart or change settings'),P('Unplugging and reconnecting USB restarts the radar <b>without erasing Wi-Fi</b>. Trail history starts fresh. Change airline with <b>three quick clicks</b>, then one click to browse and two to save/restart. Triple-click cancels. To change Wi-Fi, hold BOOT <b>10 seconds</b> and repeat setup.'),
  H('Updates'),P('Updates use a USB <b>data</b> cable. Follow <b>docs/BUILD.md</b> in the repository for build/upload instructions. The setup page closes after connection; there is no permanent LAN settings page or browser firmware upload.'),
  H('Project credit'),P('Customized by Brett Bonner from <link href="https://github.com/MatixYo/ESP32-Plane-Radar" color="#137C88">MatixYo/ESP32-Plane-Radar</link>. Wi-Fi setup uses <link href="https://github.com/tzapu/WiFiManager" color="#137C88">tzapu/WiFiManager</link>. Flight positions: adsb.fi. Airport pressure: aviationweather.gov.','small'),
  P('Independent hobby project; no airline affiliation or endorsement. Public airline version | December 6, 2026.','small')]
 setup=[P('First-time setup','title'),P('For an assembled display with the public airline firmware already installed. No flight subscription is needed.','deck'),
- H('1  Power it on'),P('Use a reliable <b>5 V USB power source</b>, rated 1 A or more. The display shows a brief airline startup screen before connecting.'),
+ H('1  Power it on'),P('Use a reliable <b>5 V USB power source</b>, rated 1 A or more. The display shows the selected airline logo before connecting.'),
  H('2  Join setup Wi-Fi'),P('On your phone or computer, join <b>PlaneRadar-Setup</b>. A "No internet" message is expected; stay connected.'),
  H('3  Choose Wi-Fi and airline'),P('Open <b>http://192.168.4.1</b> if setup does not appear automatically. Choose your <b>2.4 GHz</b> network, enter its password and set the two-character airline code:'),
  T(['Code','Airline','Starts at'],[('UA','United','ORD'),('DL','Delta','ATL'),('AA','American','DFW'),('WN','Southwest','DAL'),('B6','JetBlue','JFK'),('AS','Alaska','SEA')],[36,123,67]),
@@ -75,9 +75,9 @@ setup=[P('First-time setup','title'),P('For an assembled display with the public
  P('The chosen airline starts at its first airport each power-up. Targets may appear before useful trails. Airline and Wi-Fi settings are saved; trails begin a fresh session.'),
  P('<b>Several units?</b> Configure one at a time: waiting devices share the setup network name.','small')]
 controls=[P('Button & target key','title'),P('Use the button that operates BOOT. Quick clicks differ from holds.','deck'),
- T(['Action','Result'],[('1 click','Next airport; closes key if open.'),('2 quick clicks','Toggle other-airliner (OA) markers.'),('3 quick clicks','Toggle color/direction key.'),('Hold 3 seconds','Show key; release when it appears.'),('Hold 10 seconds','Clear Wi-Fi and reopen setup.')],[77,149]),
- P('During the startup key, a short click only dismisses it. A brief response delay after single/double clicks is normal. Click rapidly for double/triple actions. The key may appear during a long hold; keep holding to reach reset.','small'),
- H('Airport cycle'),P('One click advances through the <b>selected airline\'s airports</b>, then wraps to the first. Each starts at its flagship/corporate airport. Southwest has eight operating locations. See <b>docs/AIRPORTS.md</b> for the full orders.'),
+ T(['Action','Result'],[('1 click','Next airport; closes key if open.'),('2 quick clicks','Toggle other-airliner (OA) markers.'),('3 quick clicks','Open airline selection.'),('Hold 3 seconds','Show key; release when it appears.'),('Hold 10 seconds','Clear Wi-Fi and reopen setup.')],[77,149]),
+ P('During the startup key, a short click only dismisses it. In airline selection: <b>one click = next; two = save/restart; three = cancel.</b> Click rapidly for double/triple actions. The key may appear during a long hold; keep holding to reach reset.','small'),
+ H('Airport cycle'),P('One click cycles the <b>selected airline\'s airports</b>, then wraps to the first. Full orders: <b>docs/AIRPORTS.md</b>.'),
  H('Shapes and labels'),P('<b>Selected airline:</b> larger filled directional triangles and trails. <b>OA:</b> smaller hollow directional arrows when enabled, with no OA trails. OA markers start hidden.'),P('Flight-number labels, such as <b>DL123</b>, move into open space with leader lines. Labels can be omitted if no safe space exists. <b>Above 10 visible targets all labels hide</b>; visible OA counts toward the cutoff.'),
  H('Target colors: recent trend'),P('<font color="#087DCD"><b>Blue</b></font> = descending; <font color="#B47700"><b>gold</b></font> = climbing; <b>white/light gray</b> = level or insufficient trend.'),P('The last <b>20 pressure-altitude readings</b> need at least <b>two changes</b> in a direction. More decreases make blue; more increases make gold. Ties follow the latest unequal change. Equal readings do not count.'),
  P('Colors show altitude behavior, not a confirmed arrival or departure at that airport.','small')]

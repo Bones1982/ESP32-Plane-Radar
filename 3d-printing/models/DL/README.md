@@ -1,3 +1,3 @@
-# models/DL
+# DL model files
 
-Reserved for reviewed housing files and instructions. No model files are published in this initial source commit.
+Current STL/3MF files are inside both [download packages](../../downloads/README.md). This folder is reserved for later individual-file organization.

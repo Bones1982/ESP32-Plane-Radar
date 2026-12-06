@@ -19,6 +19,7 @@
 #include "services/radar_location.h"
 #include "services/united_hubs.h"
 #include "services/airline_focus.h"
+#include "services/airline_picker.h"
 #include "services/trail_store.h"
 #include "services/hub_weather.h"
 #include "services/wifi_setup.h"
@@ -30,6 +31,7 @@
 namespace {
 
 bool g_radar_visible = false;
+services::AirlinePicker g_airline_picker;
 unsigned long g_wifi_down_since = 0;
 unsigned long g_last_reconnect_ms = 0;
 unsigned long g_last_redraw_ms = 0;
@@ -61,6 +63,7 @@ void handleBootButton() {
   static services::TapGesture gesture;
   bootButtonPollLongPress();
   if(bootButtonConsumeKeyHold()){
+    g_airline_picker.close();ui::radarDisplayAirlinePickerHide();
     g_startup_legend.dismiss(millis(),true);
     if(!ui::radarDisplayLegendVisible())ui::radarDisplayToggleLegend();
     gesture=services::TapGesture{};
@@ -81,11 +84,25 @@ void handleBootButton() {
   }
   if(static_cast<int32_t>(millis()-g_ignore_taps_until)<0)return;
   const auto action=gesture.update(millis(),tap);
-  if (action==services::TapAction::Triple && WiFi.status()==WL_CONNECTED) {
-    ui::radarDisplayToggleLegend();
-    Serial.printf("Color key: %s\n",ui::radarDisplayLegendVisible()?"shown":"hidden");
-    ui::radarDisplayDraw();
-  } else if (action==services::TapAction::Double && WiFi.status()==WL_CONNECTED) {
+  if(g_airline_picker.active() || action==services::TapAction::Triple){
+    const auto result=g_airline_picker.update(action,services::focus::selected);
+    if(result==services::PickerResult::Save){
+      Preferences prefs;
+      if(prefs.begin("airline_focus",false)){
+        const auto written=prefs.putString("code",services::focus::kAirlines[g_airline_picker.candidate()].code);
+        prefs.end();
+        if(written==2){Serial.println("Airline saved; restarting radar");delay(200);ESP.restart();}
+      }
+      return;
+    }
+    if(result==services::PickerResult::Redraw){
+      ui::radarDisplayAirlinePickerShow(g_airline_picker.candidate());ui::radarDisplayDraw();
+    }else if(result==services::PickerResult::Cancel){
+      ui::radarDisplayAirlinePickerHide();ui::radarDisplayDraw();
+    }
+    return;
+  }
+  if (action==services::TapAction::Double && WiFi.status()==WL_CONNECTED) {
     if (ui::radarDisplayLegendVisible()) ui::radarDisplayToggleLegend();
     ui::radarDisplayToggleMarkers();
     Serial.printf("Other-airline targets: %s (selected airline always shown)\n",
@@ -134,8 +151,10 @@ void setup() {
   Serial.println("Security: local setup only; browser firmware uploads blocked; normal LAN web portal disabled");
 
   Preferences focusPrefs;
-  if(focusPrefs.begin("airline_focus",true)){
-    services::focus::select(focusPrefs.getString("code","UA").c_str());focusPrefs.end();
+  if(focusPrefs.begin("airline_focus",false)){
+    services::focus::select(focusPrefs.getString("code",services::focus::current().code).c_str());
+    if(!focusPrefs.isKey("code"))focusPrefs.putString("code",services::focus::current().code);
+    focusPrefs.end();
   }
   bootButtonInit();
   displayInit();
@@ -152,7 +171,7 @@ void setup() {
                 services::location::lat(), services::location::lon(),
                 ui::radar::useMiles() ? "miles" : "km");
   Serial.println("Positions: adsb.fi; selected-airline triangles and trails; optional small OA hollow arrows; 50 NM");
-  Serial.println("Controls: 1 click hub; 2 clicks OA targets; 3 clicks key; hold 3s key / 10s Wi-Fi reset");
+  Serial.println("Controls: 1 click hub; 2 clicks OA targets; 3 clicks airline; hold 3s key / 10s Wi-Fi reset");
   Serial.println("Triangles: last 20 readings: 2+ decreases blue, 2+ increases gold, majority wins, ties follow latest; flat/insufficient white; entire trails: descending blue, climbing/departure gold, level/unknown white; age fading retained");
   Serial.println("AGL~ = pressure-corrected altitude minus 2-km terrain; std pressure if METAR unavailable. Terrain: Mapzen/Tilezen, USGS 3DEP/SRTM, NOAA ETOPO1.");
   Serial.println("Shoreline: dim ring, lake boundary; 30-minute recorded trails at 30-second intervals");

@@ -1,10 +1,23 @@
 # 3D printing
 
-This folder is reserved for the project housing. The local R4.13 case and airline-logo base prototypes are not included in this first public source commit; their source/design provenance and distribution notices are still being assembled.
+## Download a complete package
 
-- `models/common/`: shared case, retainer, controller mount and clamps
-- `models/UA/`, `DL/`, `AA/`, `WN/`, `B6/`, `AS/`: airline-specific base STL/3MF files
-- `cad/`: editable design source and generation assets
-- `instructions/`: assembly guide, print settings and fit checks
+- **[Elegoo Centauri Carbon ZIP](downloads/Desktop-radar-R413-All-Airlines-Centauri-Carbon.zip)** - 0.4 mm / PLA preset included.
+- **[Generic Bambu Studio ZIP](downloads/Desktop-radar-R413-All-Airlines-Bambu-Studio.zip)** - no printer preset; select your actual printer and material.
 
-Use [hardware/PARTS.md](../hardware/PARTS.md) and [hardware/WIRING.md](../hardware/WIRING.md) for electronics. Confirm the eventual case release and exact module dimensions before printing. Future files need their own design license/attribution; the firmware MIT license does not automatically apply to them.
+Each contains R4.13 shared housing and **UA / DL / AA / WN / B6 / AS / Blank** base choices, complete-plate projects, individual parts, fit coupons and instructions. Choose only one base per unit. No pre-sliced G-code is included.
+
+Read [package details and validation](downloads/README.md), [assembly](instructions/ASSEMBLY.md) and [print settings](instructions/PRINT-SETTINGS.md). New logo bases need physical test prints; inspect the sliced preview and test fit first.
+
+## Folder structure
+
+- `downloads/`: the two ready-to-download ZIP archives and check reports
+- `models/common/` and airline folders: reserved for later individual-file organization; current parts are inside the ZIPs
+- `cad/`: reserved for editable CAD/source
+- `instructions/`: shared assembly and print guidance
+
+[Parts list](../hardware/PARTS.md) · [Wiring](../hardware/WIRING.md) · [User pamphlet](../docs/printable/Airline-Radar-Trifold.pdf)
+
+Airline trademarks remain with their owners. See package SOURCE-NOTES.md; no airline endorsement or blanket CAD license is claimed.
+
+**For additional airlines, contact Brett Bonner.**

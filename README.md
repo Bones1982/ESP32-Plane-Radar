@@ -11,7 +11,8 @@ Choose United, Delta, American, Southwest, JetBlue or Alaska. The radar shows th
 - [Airlines and airport cycles](docs/AIRPORTS.md)
 - [Parts list](hardware/PARTS.md)
 - [Wiring diagram](hardware/WIRING.md)
-- [3D printing files and assembly](3d-printing/README.md)
+- [3D printing packages: Centauri Carbon / Bambu Studio](3d-printing/README.md)
+- [Printable assembly instructions](3d-printing/instructions/ASSEMBLY.md)
 - [Troubleshooting](docs/FAQ.md)
 - [Photos](photos/README.md)
 - [Build and USB upload](docs/BUILD.md)
@@ -24,7 +25,7 @@ Choose United, Delta, American, Southwest, JetBlue or Alaska. The radar shows th
 - Estimated AGL filters, blue/gold/white target trends, whole-trail coloring and age fading.
 - Non-overlapping selected-airline flight-number labels when there are at most ten displayed targets; labels may be omitted when no safe placement exists.
 - Wi-Fi setup plus saved airline selection. No Christmas screen.
-- Physical button controls, startup color key and yellow/red stale-data indications.
+- Selected-airline logo at startup; triple-click airline selection, three-second hold for the key, and yellow/red stale-data indications.
 
 Only the selected airport is polled. Other airports do not collect data in the background. Source is provided here; no hardware validation or downloadable release binary is claimed for this new public version yet.
 
@@ -35,7 +36,7 @@ Only the selected airport is polled. Other airports do not collect data in the b
 | `src/`, `include/`, `data/`, `partitions/` | Firmware and embedded datasets |
 | `docs/` | User guide, FAQ, development and provenance |
 | `hardware/` | Parts, wiring diagram and assembly references |
-| `3d-printing/` | Reserved model/CAD, print and assembly folders |
+| `3d-printing/` | Printing ZIPs, assembly instructions and reserved model/CAD folders |
 | `photos/` | Reserved finished-device, assembly and wiring photographs |
 | `scripts/`, `tests/` | Data generation, packaging and host checks |
 | `licenses/` | Third-party license notices |
@@ -45,3 +46,5 @@ Only the selected airport is polled. Other airports do not collect data in the b
 The fork preserves the original project history and MIT notice. Original baseline: v1.1.5 (`139a3ac7d173d0f1a03ac66d121e2dc8aba35718`). WiFiManager, LovyanGFX and ArduinoJson remain separate dependencies. See [upstream and data credits](docs/UPSTREAM.md), [changes](docs/CHANGES.md), [security](docs/SECURITY.md) and [LICENSE](LICENSE).
 
 Airline names and marks belong to their respective owners; this project is not affiliated with or endorsed by an airline. The firmware MIT license does not license third-party trademarks or future housing designs. Private Wi-Fi credentials, device backups, home photographs and personal Christmas firmware are excluded.
+
+**For additional airlines, contact Brett Bonner.**

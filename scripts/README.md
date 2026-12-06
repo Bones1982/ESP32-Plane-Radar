@@ -10,3 +10,5 @@ Normal builds use checked-in data and do not run these generators.
 - `package_source.py`: allowlisted source/document export; never package flash/NVS dumps.
 
 See docs/UPSTREAM.md for data attribution. Network access is only needed when deliberately regenerating external datasets/dependencies.
+
+- `build_airline_splashes.py`: CairoSVG and Pillow (plus a native Cairo installation); renders checked-in airline SVGs to compiled startup spans. Normal builds use the generated header and do not need Cairo.

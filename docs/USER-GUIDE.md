@@ -6,9 +6,9 @@
 2. Join its **PlaneRadar-Setup** Wi-Fi network with a phone/computer.
 3. Open **http://192.168.4.1**. Choose your 2.4 GHz home network and enter its password.
 4. Set airline focus to **UA**, **DL**, **AA**, **WN**, **B6** or **AS**. United is the default. Codes are case-insensitive; invalid codes retain the current selection.
-5. Save and wait for the radar. It starts at the airline’s first airport. Airline selection is saved across restarts.
+5. Save and wait for the radar. It starts at the airline’s first airport. Airline selection is saved across restarts, and its logo appears at startup.
 
-The setup access point uses local HTTP. After connection its web server closes; the device’s home-network address does not provide a settings page. To change Wi-Fi or airline later, hold BOOT for ten seconds, then repeat setup. This erases saved Wi-Fi; the airline code is prefilled with the previous choice.
+The setup access point uses local HTTP. After connection its web server closes; the device’s home-network address does not provide a settings page. To change airline later, triple-click to open the selector, single-click to browse and double-click to save/restart; triple-click cancels. To change Wi-Fi, hold BOOT for ten seconds and repeat setup. This erases saved Wi-Fi; the airline code is prefilled with the previous choice.
 
 ## Button controls
 
@@ -16,7 +16,7 @@ The setup access point uses local HTTP. After connection its web server closes; 
 |---|---|
 | One short click | Next airport in the selected airline’s cycle |
 | Double-click | Toggle other-airliner (OA) markers |
-| Triple-click | Toggle color key |
+| Triple-click | Open airline selection (single: next, double: save/restart, triple: cancel) |
 | Hold three seconds | Show color key |
 | Hold ten seconds | Clear Wi-Fi and reopen setup |
 

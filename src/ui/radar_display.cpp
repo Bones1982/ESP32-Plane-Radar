@@ -23,6 +23,7 @@
 #include "ui/altitude_color.h"
 #include "data/hub_water.h"
 #include "data/united_splash_logo.h"
+#include "data/airline_splashes.h"
 #include "services/trail_store.h"
 #include "services/hub_weather.h"
 
@@ -45,6 +46,8 @@ uint16_t kColorRunwayLabel = 0x7DFF;
 namespace {
 
 bool s_legend_visible = false;
+bool s_airline_picker_visible=false;
+unsigned s_airline_candidate=0;
 bool s_other_visible = false;
 ui::trails::History s_history;
 unsigned long s_history_update_ms = 0;
@@ -814,6 +817,20 @@ bool ensureFrameSprite() {
   return true;
 }
 
+void drawAirlinePicker(lgfx::LovyanGFX& gfx){
+ gfx.fillScreen(radar::kColorBackground);
+ gfx.setTextDatum(textdatum_t::middle_center);gfx.setTextSize(1);
+ gfx.setTextColor(radar::kColorLabel,radar::kColorBackground);gfx.setFont(&fonts::Font2);
+ gfx.drawString("CHOOSE AIRLINE",120,42);
+ const auto& airline=services::focus::kAirlines[s_airline_candidate];
+ gfx.setTextColor(logicalColor(255,205,60),radar::kColorBackground);gfx.setFont(&fonts::Font4);
+ gfx.drawString(airline.code,120,84);gfx.setFont(&fonts::Font2);gfx.drawString(airline.name,120,116);
+ gfx.setTextColor(radar::kColorLabel,radar::kColorBackground);
+ gfx.drawString("1 click: next",120,151);gfx.drawString("2 clicks: save",120,173);
+ gfx.drawString("3 clicks: cancel",120,195);gfx.setFont(&fonts::Font0);
+ gfx.drawString("Save restarts radar",120,218);gfx.setTextDatum(textdatum_t::top_left);
+}
+
 void drawColorKey(lgfx::LovyanGFX& gfx) {
   const DrawScope scope(gfx);
   gfx.fillScreen(radar::kColorBackground);
@@ -863,6 +880,7 @@ void drawFeedAgeRing(){
 }
 
 void renderFrame() {
+  if(s_airline_picker_visible){drawAirlinePicker(s_frame);s_frame.pushSprite(0,0);return;}
   if (s_legend_visible) {
     drawColorKey(s_frame);
     s_frame.pushSprite(0, 0);
@@ -885,11 +903,14 @@ void radarDisplayUnitedSplash() {
   tft.fillScreen(logicalColor(0,12,34));
   const uint16_t white=logicalColor(255,255,255);
   if(services::focus::selected!=0){
+    const auto& map=data::airline_splash::kMaps[services::focus::selected-1];
+    for(unsigned i=0;i<map.count;++i){
+      const auto& s=data::airline_splash::kSpans[map.offset+i];const auto c=s.color;
+      tft.drawFastHLine(s.x,s.y,s.length,logicalColor(((c>>5)&7)*255/7,((c>>2)&7)*255/7,(c&3)*255/3));
+    }
     tft.setTextSize(1);tft.setTextDatum(textdatum_t::middle_center);
-    tft.setTextColor(white);tft.setFont(&fonts::Font4);
-    tft.drawString(services::focus::current().name,120,105);
-    tft.setFont(&fonts::Font2);tft.drawString("AIRLINE RADAR",120,140);
-    tft.setTextDatum(textdatum_t::top_left);return;
+    tft.setTextColor(logicalColor(16,38,61));tft.setFont(&fonts::Font2);
+    tft.drawString("AIRLINE RADAR",120,195);tft.setTextDatum(textdatum_t::top_left);return;
   }
   // United logo for the United focus.
   tft.fillRect(42,30,156,156,logicalColor(0,50,160));
@@ -912,6 +933,7 @@ void radarDisplayDraw() {
   }
 
   // Fallback when the sprite can't be allocated: draw straight to the panel.
+  if(s_airline_picker_visible){drawAirlinePicker(tft);return;}
   if (s_legend_visible) { drawColorKey(tft); return; }
   const DrawScope scope(tft);
   drawStaticGrid(tft);
@@ -924,6 +946,8 @@ void radarDisplayDraw() {
 bool radarDisplayMarkersVisible() { return s_other_visible; }
 void radarDisplayToggleMarkers() { s_other_visible = !s_other_visible; }
 
+void radarDisplayAirlinePickerShow(unsigned candidate){s_airline_candidate=candidate<6?candidate:0;s_airline_picker_visible=true;}
+void radarDisplayAirlinePickerHide(){s_airline_picker_visible=false;}
 bool radarDisplayLegendVisible() { return s_legend_visible; }
 void radarDisplayToggleLegend() { s_legend_visible = !s_legend_visible; }
 

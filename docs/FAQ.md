@@ -16,6 +16,6 @@
 
 **Coastline missing or simplified:** maps are offline, coarse Natural Earth boundaries. Small waterways and airport land reclamation may be omitted. Inland centers have less visible water.
 
-**Changing airline:** hold BOOT ten seconds and repeat Wi-Fi setup with the new code. Airport cycling changes airports within that airline; it does not change airline focus.
+**Changing airline:** triple-click to open the selector, single-click to browse and double-click to save/restart. Triple-click cancels. Holding BOOT three seconds still shows the color key. The Wi-Fi setup field is another way to choose the airline.
 
 **USB upload fails:** use a data-capable cable, confirm the board port and follow [build/upload](BUILD.md). Never flash an app-only image at address zero.

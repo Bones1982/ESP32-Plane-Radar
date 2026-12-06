@@ -1,0 +1,86 @@
+[
+  {
+    "file": "Bambu-Studio/R413-AA-Bambu-Studio.3mf",
+    "objects": 7,
+    "all_manifold": true,
+    "importer": "ElegooSlicer 2.4.2"
+  },
+  {
+    "file": "Bambu-Studio/R413-AS-Bambu-Studio.3mf",
+    "objects": 7,
+    "all_manifold": true,
+    "importer": "ElegooSlicer 2.4.2"
+  },
+  {
+    "file": "Bambu-Studio/R413-B6-Bambu-Studio.3mf",
+    "objects": 7,
+    "all_manifold": true,
+    "importer": "ElegooSlicer 2.4.2"
+  },
+  {
+    "file": "Bambu-Studio/R413-Blank-Bambu-Studio.3mf",
+    "objects": 7,
+    "all_manifold": true,
+    "importer": "ElegooSlicer 2.4.2"
+  },
+  {
+    "file": "Bambu-Studio/R413-DL-Bambu-Studio.3mf",
+    "objects": 7,
+    "all_manifold": true,
+    "importer": "ElegooSlicer 2.4.2"
+  },
+  {
+    "file": "Bambu-Studio/R413-UA-Bambu-Studio.3mf",
+    "objects": 7,
+    "all_manifold": true,
+    "importer": "ElegooSlicer 2.4.2"
+  },
+  {
+    "file": "Bambu-Studio/R413-WN-Bambu-Studio.3mf",
+    "objects": 7,
+    "all_manifold": true,
+    "importer": "ElegooSlicer 2.4.2"
+  },
+  {
+    "file": "Centauri-Carbon/R413-AA-Centauri-Carbon.3mf",
+    "objects": 7,
+    "all_manifold": true,
+    "importer": "ElegooSlicer 2.4.2"
+  },
+  {
+    "file": "Centauri-Carbon/R413-AS-Centauri-Carbon.3mf",
+    "objects": 7,
+    "all_manifold": true,
+    "importer": "ElegooSlicer 2.4.2"
+  },
+  {
+    "file": "Centauri-Carbon/R413-B6-Centauri-Carbon.3mf",
+    "objects": 7,
+    "all_manifold": true,
+    "importer": "ElegooSlicer 2.4.2"
+  },
+  {
+    "file": "Centauri-Carbon/R413-Blank-Centauri-Carbon.3mf",
+    "objects": 7,
+    "all_manifold": true,
+    "importer": "ElegooSlicer 2.4.2"
+  },
+  {
+    "file": "Centauri-Carbon/R413-DL-Centauri-Carbon.3mf",
+    "objects": 7,
+    "all_manifold": true,
+    "importer": "ElegooSlicer 2.4.2"
+  },
+  {
+    "file": "Centauri-Carbon/R413-UA-Centauri-Carbon.3mf",
+    "objects": 7,
+    "all_manifold": true,
+    "importer": "ElegooSlicer 2.4.2"
+  },
+  {
+    "file": "Centauri-Carbon/R413-WN-Centauri-Carbon.3mf",
+    "objects": 7,
+    "all_manifold": true,
+    "importer": "ElegooSlicer 2.4.2"
+  }
+]

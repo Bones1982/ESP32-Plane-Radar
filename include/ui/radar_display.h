@@ -5,6 +5,8 @@ namespace ui {
 /** Draw the static sonar/radar grid (black disc, green overlay, labels). */
 void radarDisplayDraw();
 void radarDisplayUnitedSplash();
+void radarDisplayAirlinePickerShow(unsigned candidate);
+void radarDisplayAirlinePickerHide();
 bool radarDisplayLegendVisible();
 void radarDisplayToggleLegend();
 bool radarDisplayMarkersVisible();
