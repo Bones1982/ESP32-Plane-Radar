@@ -23,7 +23,61 @@ Choose United, Delta, American, Southwest, JetBlue or Alaska. The radar shows th
 - [Printable assembly instructions](3d-printing/instructions/ASSEMBLY.md)
 - [Troubleshooting](docs/FAQ.md)
 - [Photos](photos/README.md)
-- [Build and USB upload](docs/BUILD.md)
+- [Install or update — Windows and Mac](#install-or-update-the-software)
+- [Build and USB upload (advanced)](docs/BUILD.md)
+
+## Install or update the software
+
+These steps load the **current public version from this repository** onto the ESP32-C3 SuperMini. Use the same steps for a new build or an existing radar. One firmware supports all six airlines; choose the airline on the display/setup screen.
+
+You need an internet connection, a **USB data cable**, and the [confirmed ESP32-C3 SuperMini](hardware/PARTS.md). Connect only the radar you want to update. An assembled unit can stay in its case for a normal upload. Updates replace the installed application, including a personal Christmas version if one is installed.
+
+### Windows — first installation
+
+1. Install [Visual Studio Code](https://code.visualstudio.com/download) for Windows.
+2. Open Visual Studio Code. Click **Extensions** on the left (or press **Ctrl+Shift+X**), search for **PlatformIO IDE**, and install the extension published by **PlatformIO**. Wait for its installation to finish; restart Visual Studio Code if prompted. You do not need to install Arduino IDE or PlatformIO separately.
+3. [Download the current project ZIP](https://github.com/Bones1982/ESP32-Plane-Radar/archive/refs/heads/main.zip). In File Explorer, right-click the ZIP and choose **Extract All**. Open the extracted folder to find `ESP32-Plane-Radar-main`.
+4. In Visual Studio Code, choose **File → Open Folder** and select the folder containing **`platformio.ini`**. If asked whether you trust this downloaded project, confirm after checking it came from this repository. Do not create a new PlatformIO project.
+5. Plug the C3 into the computer with the USB data cable. Disconnect other ESP boards and close any serial monitor or browser flasher that may be using it.
+6. Click the **PlatformIO** icon on the left. Under **PROJECT TASKS**, expand **supermini → General** and click **Build**. Wait for **SUCCESS**. The first build downloads tools and libraries and can take several minutes.
+7. In the same list, click **Upload**. Wait for **SUCCESS** before unplugging anything. PlatformIO installs the required boot files and application automatically, including on a brand-new board.
+8. Unplug and reconnect USB if the radar does not restart by itself. Continue with **After installation** below.
+
+### Mac — first installation
+
+1. Install [Visual Studio Code](https://code.visualstudio.com/download) for macOS. Move it into **Applications** and open it.
+2. Click **Extensions** on the left (or press **Command+Shift+X**), search for **PlatformIO IDE**, and install the extension published by **PlatformIO**. Wait for its installation to finish; restart Visual Studio Code if prompted. You do not need Arduino IDE or a separate PlatformIO installation.
+3. [Download the current project ZIP](https://github.com/Bones1982/ESP32-Plane-Radar/archive/refs/heads/main.zip). In Finder, double-click the ZIP if it has not already expanded. Locate `ESP32-Plane-Radar-main`.
+4. In Visual Studio Code, choose **File → Open Folder** and select the folder containing **`platformio.ini`**. If asked whether you trust this downloaded project, confirm after checking it came from this repository. Do not create a new PlatformIO project.
+5. Connect the C3 using a USB data cable and, if needed, a USB adapter that supports data. Allow the accessory if macOS asks. Disconnect other ESP boards and close any serial monitor or browser flasher.
+6. Click the **PlatformIO** icon on the left. Under **PROJECT TASKS**, expand **supermini → General** and click **Build**. Wait for **SUCCESS**. Allow several minutes for the first download and build.
+7. Click **Upload** in the same list. Wait for **SUCCESS** before unplugging anything. PlatformIO handles the boot files and application for a new board automatically.
+8. Unplug and reconnect USB if the radar does not restart by itself. Continue below.
+
+### Updating later — Windows or Mac
+
+1. Leave Visual Studio Code and PlatformIO installed; you only need to install them once.
+2. Download the [current project ZIP](https://github.com/Bones1982/ESP32-Plane-Radar/archive/refs/heads/main.zip) again. Extract it into a **new folder**, so you do not accidentally upload an older copy or mix old and new files. Windows: **Extract All**. Mac: double-click the ZIP in Finder.
+3. In Visual Studio Code, use **File → Open Folder** to open the new folder containing `platformio.ini`.
+4. Connect only the radar being updated. Choose **PlatformIO → PROJECT TASKS → supermini → General → Build**, wait for **SUCCESS**, then choose **Upload** and wait for **SUCCESS** again.
+5. Restart the radar if needed. Normal uploads retain saved Wi-Fi and public airline settings. **Do not run Erase Flash** for an ordinary update. The trails start collecting again after restart.
+
+### After installation
+
+1. On a new board, connect your phone or computer to **PlaneRadar-Setup**. If the setup page does not open automatically, visit **http://192.168.4.1** while connected to that network.
+2. Choose your **2.4 GHz Wi-Fi**, enter its password, and set the airline code: **UA, DL, AA, WN, B6 or AS**. Save and allow the radar to restart/connect. Reconnect your phone/computer to its normal Wi-Fi afterward.
+3. On an updated unit with saved settings, setup is normally skipped. The airline logo and instructions appear before the radar; the instructions stay for up to **30 seconds**, or until a button click. Allow time for targets and trails to build.
+4. To change airline later, **triple-click** the button; single-click to browse, double-click to save/restart, or triple-click to cancel. For a different Wi-Fi network, hold the button for **10 seconds** to clear Wi-Fi and reopen setup.
+
+### If the upload will not start
+
+- **No board/port found:** try a known USB **data** cable and a direct computer USB port. Windows ports usually look like `COM3`; Mac ports usually look like `/dev/cu.usbmodem…`. If several boards are attached, unplug all but the one you want to load.
+- **Cannot connect:** hold **BOOT**, press and release **RESET** (sometimes marked **RST**), then release **BOOT**. Try **Upload** again. After a successful upload, press RESET or unplug/reconnect to run the radar. If the buttons are inaccessible, try an ordinary unplug/replug first; power off before opening the case to reach them.
+- **Port busy:** close serial monitors and browser flashers, then retry.
+- **Build fails:** check the internet connection and let PlatformIO finish installing its tools. Confirm you opened the folder with `platformio.ini`, and that the task is **supermini**.
+- **Upload succeeds but the screen stays blank:** unplug power and check the [wiring guide](hardware/WIRING.md). A verified upload does not confirm the display wiring.
+
+For optional command-line instructions and firmware file addresses, see [Build and USB upload](docs/BUILD.md). The installation buttons above follow the [official PlatformIO instructions](https://docs.platformio.org/en/latest/integration/ide/vscode.html).
 
 ## What is included
 
@@ -35,7 +89,7 @@ Choose United, Delta, American, Southwest, JetBlue or Alaska. The radar shows th
 - Wi-Fi setup plus saved airline selection. No Christmas screen.
 - Selected-airline logo at startup; triple-click airline selection, three-second hold for the key, and yellow/red stale-data indications.
 
-Only the selected airport is polled. Other airports do not collect data in the background. Source is provided here; no hardware validation or downloadable release binary is claimed for this new public version yet.
+Only the selected airport is polled. Other airports do not collect data in the background. The public firmware has been built and USB-uploaded to the confirmed C3 hardware. The steps above build the current source directly; no prebuilt release download is required.
 
 ## Repository layout
 
