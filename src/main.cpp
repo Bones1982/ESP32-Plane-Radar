@@ -62,13 +62,24 @@ void onHubTap() {
 
 void handleBootButton() {
   static services::TapGesture gesture;
+  static bool theme_on_release=false;
   bootButtonPollLongPress();
+  // A fresh hold on the key toggles only after release. Continuing to ten seconds
+  // still reaches Wi-Fi reset without persisting an accidental theme change.
+  if(theme_on_release && !wifiBootButtonPressed()){
+    theme_on_release=false;
+    ui::radarDisplayToggleDayMode();
+    gesture=services::TapGesture{};
+    if(WiFi.status()==WL_CONNECTED)ui::radarDisplayDraw();
+    return;
+  }
   if(bootButtonConsumeKeyHold()){
     g_airline_picker.close();ui::radarDisplayAirlinePickerHide();
     g_startup_legend.dismiss(millis(),true);
-    if(!ui::radarDisplayLegendVisible())ui::radarDisplayToggleLegend();
+    if(ui::radarDisplayLegendVisible())theme_on_release=true;
+    else ui::radarDisplayToggleLegend();
     gesture=services::TapGesture{};
-    Serial.println("BOOT held 3 seconds: color/direction key shown");
+    Serial.println(theme_on_release?"Release BOOT to switch day/night":"Color key shown; hold again to switch day/night");
     if(WiFi.status()==WL_CONNECTED)ui::radarDisplayDraw();
     return;
   }

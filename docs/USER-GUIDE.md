@@ -21,10 +21,18 @@ The setup home page and Wi-Fi form include **Update Software**. It opens this re
 | One short click | Next airport in the selected airline’s cycle |
 | Double-click | Toggle other-airliner (OA) markers |
 | Triple-click | Open airline selection (single: next, double: save/restart, triple: cancel) |
-| Hold three seconds | Show color key |
+| Hold three seconds | Open the color key; when already on the key, release after a new three-second hold to toggle day/night |
 | Hold ten seconds | Clear Wi-Fi and reopen setup |
 
 The three-second key can appear during a longer hold; continue holding to reach the ten-second reset. At startup the key stays for 30 seconds or until a short click; data collection runs while it is displayed.
+
+## Day and night colors
+
+Night is the default. To change it, open the color key with a three-second hold, release the button, then hold it again for three seconds and release. If the startup key is already visible, just use one three-second hold and release. The key shows **DAY** or **NIGHT** and the toggle instruction. Short-click to return to the radar.
+
+The selected mode is saved across restarts. Day mode uses a light background, darker blue/gold and dark gray for unknown aircraft/trails; night mode uses the existing dark background and white unknown markers. Trail age fades toward the background in day mode. These are palette changes only: filters, classifications and trail duration stay the same. Splash artwork is unchanged.
+
+A continuous hold still reaches Wi-Fi reset at ten seconds. Release after the three-second hold to switch colors without resetting Wi-Fi.
 
 ## Read the display
 

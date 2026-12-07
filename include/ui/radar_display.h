@@ -10,6 +10,8 @@ void radarDisplayAirlinePickerShow(unsigned candidate);
 void radarDisplayAirlinePickerHide();
 bool radarDisplayLegendVisible();
 void radarDisplayToggleLegend();
+/** Toggle and persist the day/night palette; does not change flight data. */
+void radarDisplayToggleDayMode();
 bool radarDisplayMarkersVisible();
 void radarDisplayToggleMarkers();
 

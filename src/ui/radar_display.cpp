@@ -2,6 +2,8 @@
 #include "ui/radar_display.h"
 
 #include <Arduino.h>
+#include <Preferences.h>
+#include "ui/radar_palette.h"
 #include <lgfx/v1/lgfx_fonts.hpp>
 
 #include <algorithm>
@@ -44,6 +46,15 @@ uint16_t kColorRunwayLabel = 0x7DFF;
 
 namespace {
 
+bool s_day_mode=false,s_mode_loaded=false;
+// Read once, write only on a deliberate toggle; ordinary redraws never write flash.
+void loadDisplayMode(){
+ if(s_mode_loaded)return;
+ Preferences prefs;
+ if(prefs.begin("display_mode",true)){s_day_mode=prefs.getBool("day",false);prefs.end();}
+ s_mode_loaded=true;
+}
+const radar::Palette& currentPalette(){return s_day_mode?radar::kDayPalette:radar::kNightPalette;}
 bool s_legend_visible = false;
 bool s_airline_picker_visible=false;
 unsigned s_airline_candidate=0;
@@ -134,17 +145,20 @@ uint16_t logicalColor(uint8_t r, uint8_t g, uint8_t b) {
   return config::kDisplayRgbOrder ? tft.color565(b,g,r) : tft.color565(r,g,b);
 }
 
+uint16_t paletteColor(radar::Rgb c){return logicalColor(c.r,c.g,c.b);}
 void initPalette() {
-  radar::kColorBackground = logicalColor(8,12,16);
-  radar::kColorGrid = logicalColor(40,48,56);
-  radar::kColorLabel = logicalColor(184,196,208);
-  radar::kColorCenter = logicalColor(200,208,216);
-  radar::kColorAircraft = logicalColor(255,0,0);
-  radar::kColorTrackVector = logicalColor(64,96,120);
-  radar::kColorTagType = logicalColor(160,188,208);
-  radar::kColorTagAltitude = logicalColor(184,200,216);
-  radar::kColorRunway = logicalColor(96,120,136);
-  radar::kColorRunwayLabel = logicalColor(184,196,208);
+  loadDisplayMode();
+  const auto& p=currentPalette();
+  radar::kColorBackground=paletteColor(p.background);
+  radar::kColorGrid=paletteColor(p.grid);
+  radar::kColorLabel=paletteColor(p.label);
+  radar::kColorCenter=paletteColor(p.center);
+  radar::kColorAircraft=paletteColor(p.blue);
+  radar::kColorTrackVector=paletteColor(p.runway);
+  radar::kColorTagType=paletteColor(p.label);
+  radar::kColorTagAltitude=paletteColor(p.label);
+  radar::kColorRunway=paletteColor(p.runway);
+  radar::kColorRunwayLabel=paletteColor(p.label);
 }
 
 constexpr float kKmPerDeg = 111.0f;
@@ -248,9 +262,10 @@ bool compactTargets() {
 float targetSymbolScale() { return compactTargets() ? 0.65f : 1.0f; }
 
 uint16_t trendColor(services::adsb::AltitudeTrend trend) {
-  if(trend==services::adsb::AltitudeTrend::Descending) return logicalColor(0,128,255);
-  if(trend==services::adsb::AltitudeTrend::Climbing) return logicalColor(255,192,0);
-  return logicalColor(216,224,232);
+  const auto& p=currentPalette();
+  if(trend==services::adsb::AltitudeTrend::Descending)return paletteColor(p.blue);
+  if(trend==services::adsb::AltitudeTrend::Climbing)return paletteColor(p.gold);
+  return paletteColor(p.unknown);
 }
 
 uint16_t trailTrendColor(services::adsb::AltitudeTrend trend) {
@@ -328,10 +343,9 @@ void drawOtherHeadingMarker(int x,int y,float heading,uint16_t color){
 }
 
 uint16_t fadedColor(uint16_t color, float strength) {
-  const uint16_t r = static_cast<uint16_t>(((color >> 11) & 31) * strength);
-  const uint16_t g = static_cast<uint16_t>(((color >> 5) & 63) * strength);
-  const uint16_t b = static_cast<uint16_t>((color & 31) * strength);
-  return (r << 11) | (g << 5) | b;
+  // Light-mode trails fade into the light background, rather than darkening to black.
+  // Retain the established black fade in night mode.
+  return radar::blend565(color,s_day_mode?radar::kColorBackground:0,strength);
 }
 
 bool drawTrailSegment(int ax,int ay,int bx,int by,uint16_t color){
@@ -383,7 +397,8 @@ void drawCounts(services::adsb::OtherAirlineCounts united,services::adsb::OtherA
   char label[24];
   const services::adsb::OtherAirlineCounts rows[]={united,airlines};
   const char* names[]={services::focus::current().code,"OA"};
-  const uint16_t colors[]={logicalColor(0,150,255),logicalColor(255,195,0),logicalColor(255,255,255)};
+  const uint16_t colors[]={trendColor(services::adsb::AltitudeTrend::Descending),
+      trendColor(services::adsb::AltitudeTrend::Climbing),trendColor(services::adsb::AltitudeTrend::Unknown)};
   for(unsigned row=0;row<2;++row){
     const int y=37+row*12;
     s_draw->setTextColor(radar::kColorLabel,radar::kColorBackground);
@@ -403,7 +418,7 @@ void drawCounts(services::adsb::OtherAirlineCounts united,services::adsb::OtherA
                        status==FeedStatus::Delayed?logicalColor(155,110,0):radar::kColorBackground;
   const int badge_width=s_draw->textWidth(label)+8;
   s_draw->fillRect(120-badge_width/2,208,badge_width,11,badge);
-  s_draw->setTextColor(logicalColor(255,255,255),badge);
+  s_draw->setTextColor(status==FeedStatus::Fresh?radar::kColorLabel:logicalColor(255,255,255),badge);
   s_draw->drawString(label,120,210);
 }
 
@@ -611,7 +626,7 @@ void drawCardinalLabel(const char* text, int x, int y, textdatum_t datum) {
 void drawShoreline(){
   const auto hub=services::location::snapshot().hub_index;
   const auto& map=data::hub_water::kMaps[hub];
-  const uint16_t water=logicalColor(12,32,48),shore=logicalColor(56,80,96);
+  const uint16_t water=paletteColor(currentPalette().water),shore=paletteColor(currentPalette().shore);
   for(unsigned i=0;i<map.count;++i){
     const auto& span=data::hub_water::kSpans[map.offset+i];
     s_draw->drawFastHLine(span.x,span.y,span.length,span.kind==1?water:shore);
@@ -639,7 +654,7 @@ void drawScaleLabel(int cx, int cy, int outer_radius) {
   s_draw->setTextSize(1);
   const int width=s_draw->textWidth(scale_label)+10;
   s_draw->fillRect(cx-width/2,219,width,19,radar::kColorBackground);
-  s_draw->setTextColor(logicalColor(255,255,255),radar::kColorBackground);
+  s_draw->setTextColor(radar::kColorLabel,radar::kColorBackground);
   s_draw->setTextDatum(textdatum_t::bottom_center);
   s_draw->drawString(scale_label,cx,236);
 }
@@ -688,7 +703,7 @@ void drawAirlinePicker(lgfx::LovyanGFX& gfx){
  gfx.setTextColor(radar::kColorLabel,radar::kColorBackground);gfx.setFont(&fonts::Font2);
  gfx.drawString("CHOOSE AIRLINE",120,42);
  const auto& airline=services::focus::kAirlines[s_airline_candidate];
- gfx.setTextColor(logicalColor(255,205,60),radar::kColorBackground);gfx.setFont(&fonts::Font4);
+ gfx.setTextColor(paletteColor(currentPalette().gold),radar::kColorBackground);gfx.setFont(&fonts::Font4);
  gfx.drawString(airline.code,120,84);gfx.setFont(&fonts::Font2);gfx.drawString(airline.name,120,116);
  gfx.setTextColor(radar::kColorLabel,radar::kColorBackground);
  gfx.drawString("1 click: next",120,151);gfx.drawString("2 clicks: save",120,173);
@@ -704,7 +719,9 @@ void drawColorKey(lgfx::LovyanGFX& gfx) {
   gfx.setTextSize(1);
   gfx.setTextColor(radar::kColorLabel, radar::kColorBackground);
   gfx.setTextDatum(textdatum_t::middle_center);
-  gfx.drawString("COLOR KEY",120,26);
+  gfx.drawString(s_day_mode?"KEY - DAY":"KEY - NIGHT",120,26);
+  gfx.setFont(&fonts::Font0);
+  gfx.drawString("Hold 3s + release: day/night",120,39);
   const services::adsb::AltitudeTrend trends[]={services::adsb::AltitudeTrend::Descending,
       services::adsb::AltitudeTrend::Climbing,services::adsb::AltitudeTrend::Unknown};
   const char* trend_labels[]={"Descending / arriving*","Climbing / departing*","No clear trend / data"};
@@ -720,7 +737,8 @@ void drawColorKey(lgfx::LovyanGFX& gfx) {
   gfx.drawString("2/20; majority, tie: latest",120,116);
   gfx.drawString("FILTER: 1,000-30,000 AGL~",120,127);
   gfx.drawString("TRAILS: LAST ALTITUDE",120,141);
-  const char* labels[]={"Blue: <2,000 AGL","Gold: >10,000 MSL","Level / unknown: white"};
+  const char* labels[]={"Blue: <2,000 AGL","Gold: >10,000 MSL",
+      s_day_mode?"Level / unknown: dark":"Level / unknown: white"};
   for(int row=0;row<3;++row){
     const int y=158+row*17;
     gfx.drawWideLine(40,y,52,y,1.5f,trailTrendColor(trends[row]));
@@ -818,6 +836,14 @@ void radarDisplayAirlinePickerShow(unsigned candidate){s_airline_candidate=candi
 void radarDisplayAirlinePickerHide(){s_airline_picker_visible=false;}
 bool radarDisplayLegendVisible() { return s_legend_visible; }
 void radarDisplayToggleLegend() { s_legend_visible = !s_legend_visible; }
+void radarDisplayToggleDayMode(){
+ loadDisplayMode();s_day_mode=!s_day_mode;
+ Preferences prefs;
+ if(prefs.begin("display_mode",false)){prefs.putBool("day",s_day_mode);prefs.end();}
+ initPalette();
+ Serial.printf("Radar colors: %s\n",s_day_mode?"day":"night");
+}
+
 
 void radarDisplayRefreshAircraft() {
   initPalette();

@@ -84,7 +84,8 @@ For optional command-line instructions and firmware file addresses, see [Build a
 - Six selectable airline focuses: **UA, DL, AA, WN, B6, AS**. Mainline ICAO callsigns identify the airline; regional codeshares are not inferred.
 - Airline-specific airport cycles, starting at the flagship/corporate airport and proceeding eastward with a western wrap.
 - Offline water/shoreline maps and approximate 2-km terrain grids for all 34 unique airport centers.
-- Estimated AGL filters, blue/gold/white target trends, whole-trail coloring and age fading.
+- Estimated AGL filters, blue/gold target trends, whole-trail coloring and age fading. Unknown targets/trails are white at night and dark gray by day.
+- Saved day/night colors: hold three seconds to open the key, release, then hold three seconds again and release to switch modes.
 - Non-overlapping selected-airline flight-number labels when there are at most ten displayed targets; labels may be omitted when no safe placement exists.
 - Wi-Fi setup plus saved airline selection. No Christmas screen.
 - Selected-airline logo at startup; triple-click airline selection, three-second hold for the key, and yellow/red stale-data indications.
