@@ -28,17 +28,36 @@ These are incompatible examples supplied for the parts guide, not recommended al
 [View the incompatible examples](INCOMPATIBLE-EXAMPLES.md).
 
 
-| Part | Quantity | Specification |
-|---|---:|---|
-| Controller | 1 | ESP32-C3 SuperMini, USB-C, 4 MB flash, soldered 2.54 mm male headers; housing designed for 22.5 × 18 mm PCB, 23.8 mm including connector |
-| Display | 1 | 1.28 inch round GC9A01 SPI TFT, 240 × 240, 3.3 V logic, soldered male headers; housing designed for 37.8 mm PCB |
-| Jumper leads | 7 | 2.54 mm female-to-female, 10 cm; seven-pin display without separate backlight pin |
-| USB cable | 1 | USB-A to USB-C data cable (must carry data for flashing) |
-| Power supply | 1 | Regulated USB 5 V, rated 1 A or higher |
-| Screws | 13 | M2 × 6 mm; tested design uses socket heads about 3.8 mm diameter, 1.93 mm tall |
-| Display pads | As needed | Thin nonconductive compliant foam; begin around 0.5 mm and adjust to actual PCB stack |
-| Printed housing | 1 set | See the housing release you use; model files are included in the printing packages |
-| Filament | As needed | PLA; optional contrasting logo color; see ../3d-printing/instructions/README.md |
+## Estimated cost per radar
+
+**Planning estimates in US dollars, December 7, 2026.** These are budget ranges for marketplace parts and home printing, informed by the shopping examples shared for this build—not guaranteed current seller quotes. Shipping, tax, import charges, tools and printer purchase are excluded. Local-stock suppliers may cost more. Match the confirmed board/display photos above before comparing prices.
+
+| Part | Quantity | Specification | Estimated cost used per radar |
+|---|---:|---|---:|
+| Controller | 1 | ESP32-C3 SuperMini, USB-C, 4 MB flash, soldered 2.54 mm male headers; 22.5 × 18 mm PCB, 23.8 mm including connector | $2–$5 |
+| Display | 1 | Confirmed round blue seven-pin GC9A01 SPI TFT, 1.28 inch, 240 × 240, 3.3 V logic, soldered male headers; 37.8 mm PCB | $3–$7 |
+| Jumper leads | 7 | 2.54 mm female-to-female, 10 cm | $0.75–$1.50 |
+| USB cable | 1 | USB-A to USB-C **data** cable; also used for power | $2–$5 |
+| Power supply | 1 | Regulated USB 5 V, rated 1 A or higher | $4–$8 |
+| Screws | 13 | M2 × 6 mm; confirmed socket heads about 3.8 mm diameter, 1.93 mm tall | $1–$2 |
+| Display pads | As needed | Thin nonconductive compliant foam; begin around 0.5 mm and adjust to actual stack | $0.25–$0.75 |
+| Printed housing and filament | 1 complete set | Home-printed PLA; optional contrasting logo color; includes material for case, base, rear and internal mounts | $2–$5 |
+| **Estimated complete radar** | **1** | **Includes USB cable, power supply and home-printed case** | **About $15–$35** |
+| **If you already have the cable and power supply** | **1** | **Remaining parts plus home-printed case** | **About $9–$22** |
+
+The housing estimate includes filament once; do not add another filament charge to that total. It is a material allowance rather than a measured slicer quote, and excludes labor, printer wear and electricity. A commercial printing service is additional—request a quote for the complete set.
+
+### What you actually spend at checkout
+
+The table allocates only the parts/material consumed by one radar. Small items often come in packs, so the first purchase can cost more:
+
+- **Jumper leads:** budget about **$3–$6 for 40**. Seven are needed per unit; one 40-lead pack covers five radars with five leads left over.
+- **Screws:** allow roughly **$8–$15 for a pack**; check the current price of the confirmed 105-piece listing below. At 13 screws per radar, that pack covers eight complete radars with one screw left over.
+- **Filament:** allow about **$15–$25 for a 1 kg PLA spool** if you do not already own filament. Two-color logos can require a second spool; unused filament remains available for other prints.
+- **Foam pads:** you may need to buy a small sheet or pack rather than just the amount used.
+- Existing suitable cables, USB power supplies and filament can reduce the cash needed. No battery, GPS, ADS-B receiver or flight-data subscription is required for this build.
+
+See the [printing instructions](../3d-printing/instructions/README.md) for housing files and settings.
 
 Tools: 3D printer or printing service, suitable M2 hex driver, computer with USB for loading firmware. Soldering tools are only needed for parts supplied without soldered headers or for direct-wire assembly.
 
