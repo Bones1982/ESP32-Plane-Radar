@@ -1,4 +1,4 @@
-# Airline Radar
+# Airline Hub Radar — ESP32 Flight Tracker
 
 <p align="center">
   <img src="photos/finished-device/United-Flight-Tracker.gif" alt="Assembled Airline Radar displaying live aircraft near San Francisco" width="620">
