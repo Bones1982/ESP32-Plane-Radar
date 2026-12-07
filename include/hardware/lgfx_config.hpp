@@ -1,3 +1,4 @@
+// Maps the confirmed SuperMini wiring to the GC9A01 SPI display driver.
 #pragma once
 
 #define LGFX_USE_V1

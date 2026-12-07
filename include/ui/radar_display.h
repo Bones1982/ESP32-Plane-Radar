@@ -1,3 +1,4 @@
+// Composes the radar, water map, trails, directional targets, collision-aware labels and legend.
 #pragma once
 
 namespace ui {

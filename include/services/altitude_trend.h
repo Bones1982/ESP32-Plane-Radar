@@ -1,3 +1,4 @@
+// Classifies recent vertical movement using changes between the last twenty altitude reports.
 #pragma once
 #include <cmath>
 #include <cstdint>

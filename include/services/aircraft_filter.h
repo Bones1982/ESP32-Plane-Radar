@@ -1,3 +1,4 @@
+// Applies airborne, altitude and selected-airline visibility rules.
 #pragma once
 #include <cmath>
 #include <cctype>

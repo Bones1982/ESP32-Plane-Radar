@@ -1,3 +1,4 @@
+// Defines the compact position record passed from the feed to trail storage.
 #pragma once
 #include <cstdint>
 #include <cmath>

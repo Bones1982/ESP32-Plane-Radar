@@ -1,3 +1,4 @@
+// Locates streamed aircraft-array records for bounded JSON parsing.
 #pragma once
 #include <cstddef>
 #include <cstring>

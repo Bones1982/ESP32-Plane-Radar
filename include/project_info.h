@@ -1,3 +1,4 @@
+// Records firmware identity, original-source provenance and modification credits.
 #pragma once
 // Original radar application: MatixYo/ESP32-Plane-Radar (MIT).
 // Wi-Fi setup dependency: tzapu/WiFiManager (separate upstream library).

@@ -1,3 +1,4 @@
+// Defines supported airline identities and saved focus selection.
 #pragma once
 #include <cstring>
 #include <cctype>

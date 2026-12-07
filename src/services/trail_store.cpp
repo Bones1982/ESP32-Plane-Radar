@@ -1,3 +1,4 @@
+// Caches bounded aircraft history per airport during the current powered session.
 #include "services/trail_store.h"
 #include "services/united_hubs.h"
 #include <SPIFFS.h>

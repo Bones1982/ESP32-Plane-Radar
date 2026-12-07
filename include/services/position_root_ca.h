@@ -1,3 +1,4 @@
+// Trust anchor for the named HTTPS service; keep certificate verification enabled.
 #pragma once
 // Google Trust Services Root R4, extracted from the Mozilla/certifi trust store.
 namespace services::adsb {

@@ -1,3 +1,4 @@
+// Chooses whole-trail color using latest altitude overrides before the recent movement trend.
 #pragma once
 #include <cmath>
 #include "services/altitude_trend.h"

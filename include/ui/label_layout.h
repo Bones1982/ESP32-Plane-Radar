@@ -1,3 +1,4 @@
+// Places compact flight labels in free space and rejects overlapping candidates.
 #pragma once
 #include <cstdint>
 #include <algorithm>

@@ -1,3 +1,4 @@
+// Selects directional marker and label styling for focus and other-airline aircraft.
 #pragma once
 #include <cstdio>
 #include <cstring>

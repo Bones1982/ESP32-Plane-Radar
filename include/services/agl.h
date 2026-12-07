@@ -1,3 +1,4 @@
+// Estimates above-ground altitude from pressure-corrected MSL altitude and offline terrain.
 #pragma once
 #include <cmath>
 #include <cstdint>

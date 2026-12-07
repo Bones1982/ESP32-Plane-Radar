@@ -1,3 +1,4 @@
+// Provisions Wi-Fi and the airline preference; browser firmware uploads remain blocked.
 #include "services/wifi_setup.h"
 #include "services/hold_gesture.h"
 
@@ -58,7 +59,7 @@ void initBootButton() {
 
 namespace {
 
-/** Separate from planeradar prefs (rangeInit) to avoid NVS handle conflicts. */
+/** Provisioning state has its own preference namespace. */
 constexpr char kWifiPrefsNamespace[] = "wifi";
 constexpr char kPrefsForcePortalKey[] = "portal";
 
@@ -145,7 +146,6 @@ void resetWifiCredentials() {
   markForceConfigPortal();
   eraseWifiCredentials();
   services::location::clear();
-  ui::radar::unitsReset();
   Serial.println("WiFi credentials, location, and units cleared");
 }
 

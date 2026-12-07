@@ -1,3 +1,4 @@
+// Coordinates startup, button gestures, network collection and display redraws.
 /**
  * Plane Radar — WiFi setup, then radar UI on the round GC9A01 display.
  * Based on https://github.com/MatixYo/ESP32-Plane-Radar (MIT, MatixYo).
@@ -21,7 +22,7 @@
 #include "services/airline_focus.h"
 #include "services/airline_picker.h"
 #include "services/trail_store.h"
-#include "services/hub_weather.h"
+#include "services/airport_pressure.h"
 #include "services/wifi_setup.h"
 #include "ui/radar_display.h"
 #include "ui/radar_range.h"
@@ -126,7 +127,7 @@ void adsbFetchTask(void*) {
   for(;;){
     const auto active_revision=services::location::snapshot().revision;
     if(WiFi.status()==WL_CONNECTED){
-      services::weather::refresh();
+      services::pressure::refresh();
       const auto active=services::location::snapshot();
       // Only collect positions and save history for the selected hub.
       // Inactive hubs retain their existing rolling history without new writes.
@@ -165,17 +166,16 @@ void setup() {
     statusScreenPortal();
   }
   services::location::init();
-  ui::radar::rangeInit();
   services::location::selectHub(services::hubs::first()); // Selected airline flagship.
   Serial.printf("Profile center %.6f, %.6f; %s; selected-airline targets and trails / OA trend counts; estimated AGL 1000-30000 ft\n",
                 services::location::lat(), services::location::lon(),
-                ui::radar::useMiles() ? "miles" : "km");
+                "50 NM");
   Serial.println("Positions: adsb.fi; selected-airline triangles and trails; optional small OA hollow arrows; 50 NM");
   Serial.println("Controls: 1 click hub; 2 clicks OA targets; 3 clicks airline; hold 3s key / 10s Wi-Fi reset");
   Serial.println("Triangles: last 20 readings: 2+ decreases blue, 2+ increases gold, majority wins, ties follow latest; flat/insufficient white; entire trails: descending blue, climbing/departure gold, level/unknown white; age fading retained");
   Serial.println("AGL~ = pressure-corrected altitude minus 2-km terrain; std pressure if METAR unavailable. Terrain: Mapzen/Tilezen, USGS 3DEP/SRTM, NOAA ETOPO1.");
   Serial.println("Shoreline: dim ring, lake boundary; 30-minute recorded trails at 30-second intervals");
-  Serial.println("Range: 50 NM only; 30-mi source retained but commented out");
+  Serial.println("Range: fixed 50 NM");
   Serial.println("Collection: selected hub only; inactive histories retained without background updates");
   Serial.printf("Airline focus: %s; starting airport: %s\n",services::focus::current().code,services::location::hubCode());
   Serial.printf("Current range: %.0f NM; aircraft tags %s; airport labels %d px\n",

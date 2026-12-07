@@ -1,3 +1,4 @@
+// Loads and measures the embedded smooth font used by the small round display.
 #pragma once
 
 #include <LovyanGFX.hpp>

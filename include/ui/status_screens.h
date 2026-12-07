@@ -1,3 +1,4 @@
+// Draws connection and setup status while normal radar rendering is unavailable.
 #pragma once
 
 void statusScreenPortal();

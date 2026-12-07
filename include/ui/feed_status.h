@@ -1,3 +1,4 @@
+// Converts data age into normal, yellow and red freshness warnings.
 #pragma once
 #include <cstdint>
 namespace ui {

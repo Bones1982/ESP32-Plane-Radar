@@ -1,3 +1,4 @@
+// Separates the key-display hold from the longer Wi-Fi reset hold.
 #pragma once
 #include <cstdint>
 namespace services {

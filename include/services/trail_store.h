@@ -1,3 +1,4 @@
+// Caches bounded aircraft history per airport during the current powered session.
 #pragma once
 #include <cstddef>
 #include <cstdint>

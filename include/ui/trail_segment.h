@@ -1,3 +1,4 @@
+// Clips trail geometry safely to the visible radar area.
 #pragma once
 #include <cmath>
 #include <algorithm>

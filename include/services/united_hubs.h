@@ -1,3 +1,4 @@
+// Defines airport centers and ordered cycles for all supported airline focuses; indices also identify caches.
 #pragma once
 #include <cstddef>
 #include <cstdint>

@@ -1,3 +1,4 @@
+// Implements button-driven airline selection without a running web portal.
 #pragma once
 #include "services/tap_gesture.h"
 #include "services/airline_focus.h"

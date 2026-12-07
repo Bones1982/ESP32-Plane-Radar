@@ -1,3 +1,4 @@
+// Composes the radar, water map, trails, directional targets, collision-aware labels and legend.
 #include "ui/radar_display.h"
 
 #include <Arduino.h>
@@ -20,12 +21,10 @@
 #include "ui/runway_overlay.h"
 #include "ui/trail_history.h"
 #include "ui/trail_segment.h"
-#include "ui/altitude_color.h"
 #include "data/hub_water.h"
 #include "data/united_splash_logo.h"
 #include "data/airline_splashes.h"
 #include "services/trail_store.h"
-#include "services/hub_weather.h"
 
 namespace ui {
 namespace radar {
@@ -55,19 +54,10 @@ uint32_t s_feed_snapshot_ms=0,s_feed_wait_since=0;
 bool s_drawn_trails[trails::kTrackCount]={};
 bool s_label_metrics_ready = false;
 bool s_cardinal_use_vlw = false;
-bool s_scale_use_vlw = false;
 float s_cardinal_vlw_size = 0.56f;
-float s_scale_vlw_size = 0.50f;
-float s_tag_vlw_size = 0.56f;
 const lgfx::GFXfont* s_cardinal_gfx = &fonts::FreeSansBold12pt7b;
-const lgfx::GFXfont* s_scale_gfx = &fonts::FreeSansBold9pt7b;
-const lgfx::GFXfont* s_tag_gfx = &fonts::FreeSansBold12pt7b;
 
-bool s_tag_label_metrics_ready = false;
-bool s_tag_use_vlw = false;
 
-int s_scale_label_max_w = 0;
-int s_scale_label_h = 0;
 
 lgfx::LovyanGFX* s_draw = &tft;
 LGFX_Sprite s_frame(&tft);
@@ -109,7 +99,6 @@ float findVlwSizeForHeight(int target_px) {
   return hi;
 }
 
-void applyScaleStyle();
 
 const lgfx::GFXfont* pickGfxFontClosest(
     int target_px, const lgfx::GFXfont* const* candidates, size_t count) {
@@ -126,70 +115,19 @@ const lgfx::GFXfont* pickGfxFontClosest(
   return best;
 }
 
+// Match the cardinal font to the panel; distance uses its own fixed, readable style.
 void initLabelMetrics() {
-  if (s_label_metrics_ready) {
-    return;
-  }
-
-  const int cardinal_target = radar::kCardinalLabelHeightPx;
-
+  if (s_label_metrics_ready) return;
+  const int target = radar::kCardinalLabelHeightPx;
   if (displayFontIsSmooth()) {
     s_cardinal_use_vlw = true;
-    s_cardinal_vlw_size = findVlwSizeForHeight(cardinal_target);
-    const int cardinal_h = measureVlwHeight(s_cardinal_vlw_size);
-    const int scale_target = cardinal_h - radar::kScaleBelowCardinalPx;
-    s_scale_use_vlw = true;
-    s_scale_vlw_size = findVlwSizeForHeight(scale_target);
+    s_cardinal_vlw_size = findVlwSizeForHeight(target);
   } else {
-    const lgfx::GFXfont* cardinal_candidates[] = {&fonts::FreeSansBold12pt7b,
-                                                  &fonts::FreeSansBold9pt7b};
-    s_cardinal_gfx =
-        pickGfxFontClosest(cardinal_target, cardinal_candidates, 2);
+    const lgfx::GFXfont* candidates[] = {&fonts::FreeSansBold12pt7b, &fonts::FreeSansBold9pt7b};
+    s_cardinal_gfx = pickGfxFontClosest(target, candidates, 2);
     s_cardinal_use_vlw = false;
-
-    const int cardinal_h = measureGfxHeight(*s_cardinal_gfx);
-    const int scale_target = cardinal_h - radar::kScaleBelowCardinalPx;
-    const lgfx::GFXfont* scale_candidates[] = {&fonts::FreeSansBold9pt7b,
-                                               &fonts::FreeSansBold12pt7b};
-    s_scale_gfx = pickGfxFontClosest(scale_target, scale_candidates, 2);
-    s_scale_use_vlw = false;
   }
-
-  applyScaleStyle();
-  s_scale_label_h = tft.fontHeight();
-  s_scale_label_max_w = 0;
-  char label[12];
-  for (size_t i = 0; i < radar::kRangePresetCount; ++i) {
-    for (bool miles : {false, true}) {
-      radar::formatRing3Label(label, sizeof(label), radar::labelDistanceKm(radar::kRangePresets[i]),
-                              miles);
-      const int w = tft.textWidth(label);
-      if (w > s_scale_label_max_w) {
-        s_scale_label_max_w = w;
-      }
-    }
-  }
-
   s_label_metrics_ready = true;
-}
-
-void initTagLabelMetrics() {
-  if (s_tag_label_metrics_ready) {
-    return;
-  }
-
-  const int target = radar::kAircraftTagLabelHeightPx;
-  if (displayFontIsSmooth()) {
-    s_tag_use_vlw = true;
-    s_tag_vlw_size = findVlwSizeForHeight(target);
-  } else {
-    const lgfx::GFXfont* tag_candidates[] = {&fonts::FreeSansBold12pt7b,
-                                               &fonts::FreeSansBold9pt7b};
-    s_tag_gfx = pickGfxFontClosest(target, tag_candidates, 2);
-    s_tag_use_vlw = false;
-  }
-
-  s_tag_label_metrics_ready = true;
 }
 
 uint16_t logicalColor(uint8_t r, uint8_t g, uint8_t b) {
@@ -278,11 +216,6 @@ int distSqFromCenter(int x, int y) {
   const int dx = x - radar::kCenterX;
   const int dy = y - radar::kCenterY;
   return dx * dx + dy * dy;
-}
-
-bool isInsideOuterRing(int x, int y) {
-  const int max_r = radar::kGridOuterRadius - radar::kAircraftInsideRingInsetPx;
-  return distSqFromCenter(x, y) <= max_r * max_r;
 }
 
 /** Rim dot from true bearing; always on screen edge (even if target is 50+ km away). */
@@ -406,6 +339,7 @@ bool drawTrailSegment(int ax,int ay,int bx,int by,uint16_t color){
   s_draw->drawLine(ax,ay,bx,by,color);return true;
 }
 
+// Draw retained samples with one current classification color per track; age controls brightness, not classification.
 void drawHistoryTrails(const services::adsb::Aircraft* planes,size_t count,unsigned long base_ms){
   std::memset(s_drawn_trails,0,sizeof(s_drawn_trails));
   const uint32_t now=millis();const auto* tracks=s_history.tracks();
@@ -432,6 +366,7 @@ void drawHistoryTrails(const services::adsb::Aircraft* planes,size_t count,unsig
   }
 }
 
+// Join a historical trail to its current live marker without inventing another history sample.
 void drawHistoryConnection(const services::adsb::Aircraft& plane,int x,int y,unsigned long base_ms){
   const auto* track=s_history.find(plane.hex);if(!track || !track->count)return;
   const auto& fix=s_history.node(track->tail).point;
@@ -441,6 +376,7 @@ void drawHistoryConnection(const services::adsb::Aircraft& plane,int x,int y,uns
     s_drawn_trails[track-s_history.tracks()]=true;
 }
 
+// Show selected-airline and other-airliner totals split by recent movement; cached data retains its age.
 void drawCounts(services::adsb::OtherAirlineCounts united,services::adsb::OtherAirlineCounts airlines,unsigned long base_ms,bool cached){
   s_draw->setFont(&fonts::Font0);s_draw->setTextSize(1);
   s_draw->setTextDatum(textdatum_t::top_center);
@@ -470,39 +406,6 @@ void drawCounts(services::adsb::OtherAirlineCounts united,services::adsb::OtherA
   s_draw->setTextColor(logicalColor(255,255,255),badge);
   s_draw->drawString(label,120,210);
 }
-
-void applyTagStyle() {
-  if (s_tag_use_vlw) {
-    displayFontSetSmoothSize(*s_draw, s_tag_vlw_size);
-  } else {
-    displayFontSetBitmap(*s_draw, s_tag_gfx);
-  }
-}
-
-int measureTagBlockWidth(const services::adsb::Aircraft& plane) {
-  applyTagStyle();
-  int max_w = 0;
-  if (plane.callsign[0] != '\0') {
-    const int w = s_draw->textWidth(plane.callsign);
-    if (w > max_w) {
-      max_w = w;
-    }
-  }
-  if (plane.type[0] != '\0') {
-    const int w = s_draw->textWidth(plane.type);
-    if (w > max_w) {
-      max_w = w;
-    }
-  }
-  if (plane.alt[0] != '\0') {
-    const int w = s_draw->textWidth(plane.alt);
-    if (w > max_w) {
-      max_w = w;
-    }
-  }
-  return max_w;
-}
-
 
 struct AircraftDrawItem {
   size_t index = 0;
@@ -545,6 +448,7 @@ void sortBeyondDotsFarFirst(BeyondDotDrawItem* items, size_t count) {
   }
 }
 
+// Try open label positions and leader lines; omit a label when no collision-free placement exists.
 void drawUnitedFlightLabels(const services::adsb::Aircraft* planes,const AircraftDrawItem* items,size_t item_count,
                             const BeyondDotDrawItem* dots,size_t dot_count){
   struct Label{char hex[7]={},text[12]={};LabelRect rect{};int tx=0,ty=0;bool placed=false;};
@@ -583,6 +487,7 @@ void drawUnitedFlightLabels(const services::adsb::Aircraft* planes,const Aircraf
   std::copy(labels,labels+count,previous);previous_count=count;
 }
 
+// Snapshot shared feed state once, project live positions, then draw markers and eligible labels.
 void drawAircraft() {
   initLabelMetrics();
 
@@ -694,48 +599,11 @@ void applyCardinalStyle() {
   }
 }
 
-void applyScaleStyle() {
-  if (s_scale_use_vlw) {
-    displayFontSetSmoothSize(*s_draw, s_scale_vlw_size);
-  } else {
-    displayFontSetBitmap(*s_draw, s_scale_gfx);
-  }
-}
-
 void drawCardinalLabel(const char* text, int x, int y, textdatum_t datum) {
   applyCardinalStyle();
   s_draw->setTextDatum(datum);
   s_draw->setTextColor(radar::kColorLabel, radar::kColorBackground);
   s_draw->drawString(text, x, y);
-}
-
-void drawScaleLabelWithBackground(const char* text, int x, int y) {
-  applyScaleStyle();
-  s_draw->setTextDatum(textdatum_t::middle_right);
-
-  const int tw = s_draw->textWidth(text);
-  const int th = s_draw->fontHeight();
-  constexpr int kPadX = 3;
-  constexpr int kPadY = 2;
-
-  const int left = x - tw - kPadX;
-  const int top = y - th / 2 - kPadY;
-
-  s_draw->fillRect(left, top, tw + kPadX * 2, th + kPadY * 2,
-                   radar::kColorBackground);
-  s_draw->setTextColor(radar::kColorGrid, radar::kColorBackground);
-  s_draw->drawString(text, x, y);
-}
-
-void drawGridRing(int cx, int cy, int r, uint16_t color) {
-  if (r <= 0) {
-    return;
-  }
-  const int thickness =
-      std::max(1, static_cast<int>(radar::kGridStrokeHalfWidth * 2.0f));
-  for (int i = 0; i < thickness && r - i > 0; ++i) {
-    s_draw->drawCircle(cx, cy, r - i, color);
-  }
 }
 
 // Offline Natural Earth maps: water fill plus shoreline/river strokes.
@@ -761,10 +629,6 @@ void drawCardinalLabels() {
 
   drawCardinalLabel("N", cx, radar::kCardinalNorthOffsetY, textdatum_t::top_center);
   // North only: the shoreline and center establish orientation.
-}
-
-int scaleLabelAnchorX(int cx, int outer_radius) {
-  return cx + outer_radius - radar::kScaleGapFromOuterRing;
 }
 
 void drawScaleLabel(int cx, int cy, int outer_radius) {
@@ -817,6 +681,7 @@ bool ensureFrameSprite() {
   return true;
 }
 
+// Preview an airline choice; selection is saved only by the explicit confirm gesture.
 void drawAirlinePicker(lgfx::LovyanGFX& gfx){
  gfx.fillScreen(radar::kColorBackground);
  gfx.setTextDatum(textdatum_t::middle_center);gfx.setTextSize(1);
@@ -831,6 +696,7 @@ void drawAirlinePicker(lgfx::LovyanGFX& gfx){
  gfx.drawString("Save restarts radar",120,218);gfx.setTextDatum(textdatum_t::top_left);
 }
 
+// Describe colors, filtering and button actions using the currently selected airline.
 void drawColorKey(lgfx::LovyanGFX& gfx) {
   const DrawScope scope(gfx);
   gfx.fillScreen(radar::kColorBackground);
@@ -870,6 +736,7 @@ void drawColorKey(lgfx::LovyanGFX& gfx) {
 // Double-buffered frame: composite the grid AND aircraft into the off-screen
 // sprite, then blit it to the panel in a single pushSprite. Because the panel
 // is updated in one pass, labels never show an erase/redraw gap — no flicker.
+// Warn about stale data without resetting previously known aircraft colors.
 void drawFeedAgeRing(){
   const uint32_t baseline=s_feed_snapshot_ms?s_feed_snapshot_ms:s_feed_wait_since;
   if(!baseline)return;
@@ -879,6 +746,7 @@ void drawFeedAgeRing(){
   for(int radius=117;radius<=119;++radius)s_draw->drawCircle(120,120,radius,color);
 }
 
+// Compose the whole screen off-screen before presenting it, preventing partial redraw flicker.
 void renderFrame() {
   if(s_airline_picker_visible){drawAirlinePicker(s_frame);s_frame.pushSprite(0,0);return;}
   if (s_legend_visible) {

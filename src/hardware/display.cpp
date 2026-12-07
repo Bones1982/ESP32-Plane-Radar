@@ -1,3 +1,4 @@
+// Initializes the round LCD and shares its drawing surface with UI modules.
 #include "hardware/display.h"
 
 #include "hardware/display_font.h"

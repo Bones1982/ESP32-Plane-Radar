@@ -1,3 +1,4 @@
+// Controls the initial instruction screen while radar data begins collecting.
 #pragma once
 #include <cstdint>
 namespace services {

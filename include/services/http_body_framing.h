@@ -1,3 +1,4 @@
+// Handles streamed HTTP body framing without buffering an entire aircraft response.
 #pragma once
 
 #include <cstddef>

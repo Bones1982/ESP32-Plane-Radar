@@ -1,3 +1,4 @@
+// Draws connection and setup status while normal radar rendering is unavailable.
 #include "ui/status_screens.h"
 
 #include <lgfx/v1/lgfx_fonts.hpp>

@@ -1,3 +1,4 @@
+// Fetches bounded ADS-B snapshots and separates focus-airline targets from other-airliner counts.
 #include "services/adsb_client.h"
 
 #include <HTTPClient.h>
@@ -20,7 +21,7 @@
 #include "services/airline_trail_filter.h"
 #include "services/agl.h"
 #include "services/trail_altitude_rule.h"
-#include "services/hub_weather.h"
+#include "services/airport_pressure.h"
 #include "services/json_array_cursor.h"
 #include "services/http_body_framing.h"
 
@@ -241,36 +242,12 @@ void copyJsonStringTrimmed(const JsonObject& obj, const char* key, char* out,
   out[n] = '\0';
 }
 
-void formatAltitudeTag(const JsonObject& plane, char* out, size_t out_len) {
-  out[0] = '\0';
-  if (out_len == 0) {
-    return;
-  }
-
-  if (plane["alt_baro"].is<const char*>()) {
-    const char* s = plane["alt_baro"].as<const char*>();
-    if (strcmp(s, "ground") == 0) {
-      strncpy(out, "GND", out_len - 1);
-      out[out_len - 1] = '\0';
-      return;
-    }
-  }
-
-  float alt = 0.0f;
-  if (readJsonFloat(plane, "alt_baro", &alt) ||
-      readJsonFloat(plane, "alt_geom", &alt)) {
-    snprintf(out, out_len, "%d ft", static_cast<int>(lroundf(alt)));
-  }
-}
-
 void fillTagFields(Aircraft* ac, const JsonObject& plane) {
   copyJsonStringTrimmed(plane, "flight", ac->callsign, sizeof(ac->callsign));
   if (ac->callsign[0] == '\0') {
     copyJsonStringTrimmed(plane, "hex", ac->callsign, sizeof(ac->callsign));
   }
 
-  copyJsonStringTrimmed(plane, "t", ac->type, sizeof(ac->type));
-  formatAltitudeTag(plane, ac->alt, sizeof(ac->alt));
 }
 
 }  // namespace
@@ -320,11 +297,8 @@ OtherAirlineCounts otherAirlineCounts(){
   return counts;
 }
 
-size_t aircraftCount() { return s_aircraft_count; }
 
-const Aircraft* aircraftList() { return s_aircraft; }
 
-unsigned long lastUpdateMs() { return s_last_update_ms; }
 
 size_t snapshotAircraft(Aircraft* out, size_t max_out,
                         unsigned long* out_last_update_ms,bool* out_cached) {
@@ -447,11 +421,11 @@ bool fetchHub(uint8_t hub_index,float fetch_radius_km){
       const bool has_baro=readJsonFloat(plane,"alt_baro",&pressure_ft);
       // GNSS alt_geom is WGS84 ellipsoid height, not MSL: don't silently use it as AGL.
       const float altitude_ft=has_baro ? agl::estimateFeet(hub_index,plane["lat"].as<float>(),
-                         plane["lon"].as<float>(),pressure_ft,weather::qnh(hub_index)) : NAN;
+                         plane["lon"].as<float>(),pressure_ft,pressure::qnh(hub_index)) : NAN;
       const bool has_altitude=has_baro && std::isfinite(altitude_ft);
       const char* flight = plane["flight"] | "";
       const auto trail_override=trailAltitudeOverride(isOnGround(plane),altitude_ft,
-                         has_baro?agl::correctedMslFeet(pressure_ft,weather::qnh(hub_index)):NAN);
+                         has_baro?agl::correctedMslFeet(pressure_ft,pressure::qnh(hub_index)):NAN);
       const bool arrival_blue=trail_override==AltitudeTrend::Descending;
       const bool departure_green=trail_override==AltitudeTrend::Climbing;
 
@@ -510,10 +484,8 @@ bool fetchHub(uint8_t hub_index,float fetch_radius_km){
       if (seen_pos > 30.0f) seen_pos = 30.0f;
       parsed[slot].pos_age_ms = static_cast<uint32_t>(seen_pos * 1000.0f);
 
-      parsed[slot].direction = routes::Direction::Unknown;
       copyJsonStringTrimmed(plane, "hex", parsed[slot].hex, sizeof(parsed[slot].hex));
       fillTagFields(&parsed[slot], plane);
-      snprintf(parsed[slot].alt,sizeof(parsed[slot].alt),"%d AGL",static_cast<int>(lroundf(altitude_ft)));
 
   };
   if (cursor.skipWhitespace() != ']') {

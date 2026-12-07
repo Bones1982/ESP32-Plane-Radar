@@ -1,3 +1,4 @@
+// Owns the selected airport center and a revision number used to reject results from a previous selection.
 #include "services/radar_location.h"
 
 #include <Preferences.h>

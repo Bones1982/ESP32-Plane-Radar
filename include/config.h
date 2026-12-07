@@ -1,3 +1,4 @@
+// Centralizes board wiring, timing, altitude limits and setup defaults.
 #pragma once
 
 #include <cstdint>
@@ -49,21 +50,14 @@ constexpr bool kDisplayRgbOrder = true;
 constexpr double kDefaultRadarLat = 41.9769403;
 constexpr double kDefaultRadarLon = -87.9081497;
 
-/** Poll adsb.fi (API public limit: 1 req/s). */
-constexpr unsigned long kAdsbFetchIntervalMs = 5000;
 /** Redraw cadence; aircraft are dead-reckoned along their track/speed so motion
  *  is smooth. ~4 Hz = 250 ms (panel scanout caps at ~24 Hz; the full-frame
  *  recompose+present is the practical limit ~10-15 Hz). */
 constexpr unsigned long kRadarRedrawIntervalMs = 250;
-/** Legacy scale unused — fetch uses radar::fetchRadiusKm() to screen edge. */
-constexpr float kAdsbFetchRadiusScale = 1.0f;
-/** false = hide aircraft with alt_baro "ground"; true = show them too. */
-constexpr bool kAdsbShowGroundAircraft = false;
 
 // Estimated AGL limits, applied to selected-airline targets and trails.
 constexpr int kAdsbMinimumAltitudeFt = 1000;
 constexpr int kAdsbMaximumAltitudeFt = 30000;
-constexpr bool kDefaultUseMiles = true;
 
 // --- UI colors (RGB565) — status screens ---
 constexpr uint16_t kColorBlack = 0x0000;

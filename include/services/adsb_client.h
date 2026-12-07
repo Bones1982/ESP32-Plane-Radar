@@ -1,8 +1,8 @@
+// Fetches bounded ADS-B snapshots and separates focus-airline targets from other-airliner counts.
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
-#include "services/ord_route.h"
 #include "services/altitude_trend.h"
 #include "services/trail_fix.h"
 #include "services/other_airline_trends.h"
@@ -26,11 +26,8 @@ struct Aircraft {
    *  Added to the elapsed time when dead-reckoning so the drawn position
    *  reflects the estimated current location, not the already-stale fix. */
   uint32_t pos_age_ms;
-  routes::Direction direction = routes::Direction::Unknown;
   char hex[7];
   char callsign[9];
-  char type[5];
-  char alt[12];
 };
 
 constexpr size_t kMaxAircraft = 64;
@@ -53,16 +50,6 @@ size_t snapshotAircraft(Aircraft* out, size_t max_out,
                         unsigned long* out_last_update_ms,bool* out_cached=nullptr);
 
 OtherAirlineCounts otherAirlineCounts();
-size_t aircraftCount();
-const Aircraft* aircraftList();
-
-/**
- * millis() timestamp of the last successful fetch (0 before the first). The
- * stored lat/lon are the values as of this time; callers can dead-reckon
- * newer positions from track_deg/gs_knots and the elapsed time.
- */
-unsigned long lastUpdateMs();
-
 /** Hook invoked during long HTTP I/O (e.g. wifiLoop). Optional. */
 using PollFn = void (*)();
 void setPollFn(PollFn fn);

@@ -1,3 +1,4 @@
+// Recognizes the aircraft categories eligible for other-airliner statistics.
 #pragma once
 #include "services/aircraft_filter.h"
 namespace services::adsb {

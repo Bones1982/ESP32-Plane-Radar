@@ -1,3 +1,4 @@
+// Maintains compact rolling trail samples, aging and last known colors.
 #pragma once
 #include <cmath>
 #include <cstdint>

@@ -1,3 +1,4 @@
+// Provisions Wi-Fi and the airline preference; browser firmware uploads remain blocked.
 #pragma once
 
 /** True when the next boot should show the setup screen first (after credential reset). */

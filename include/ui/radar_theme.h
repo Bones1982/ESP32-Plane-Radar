@@ -1,3 +1,4 @@
+// Defines shared radar geometry, fonts and colors.
 #pragma once
 
 #include <cstdint>

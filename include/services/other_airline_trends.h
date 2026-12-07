@@ -1,3 +1,4 @@
+// Accumulates blue, gold and unknown counts for non-focus airliners.
 #pragma once
 #include "services/altitude_trend.h"
 #include <algorithm>

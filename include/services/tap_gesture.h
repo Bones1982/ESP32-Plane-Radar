@@ -1,3 +1,4 @@
+// Groups debounced button taps into single, double and triple-click actions.
 #pragma once
 #include <cstdint>
 namespace services {

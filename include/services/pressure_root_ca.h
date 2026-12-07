@@ -1,6 +1,7 @@
+// Trust anchor for the named HTTPS service; keep certificate verification enabled.
 #pragma once
-namespace services::weather {
-constexpr char kWeatherRootCa[]=R"PEM(-----BEGIN CERTIFICATE-----
+namespace services::pressure {
+constexpr char kPressureRootCa[]=R"PEM(-----BEGIN CERTIFICATE-----
 MIIDjjCCAnagAwIBAgIQAzrx5qcRqaC7KGSxHQn65TANBgkqhkiG9w0BAQsFADBh
 MQswCQYDVQQGEwJVUzEVMBMGA1UEChMMRGlnaUNlcnQgSW5jMRkwFwYDVQQLExB3
 d3cuZGlnaWNlcnQuY29tMSAwHgYDVQQDExdEaWdpQ2VydCBHbG9iYWwgUm9vdCBH
