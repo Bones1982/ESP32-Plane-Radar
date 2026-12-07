@@ -1,6 +1,6 @@
 # Printable user guide
 
-[Airline Radar trifold PDF](Airline-Radar-Trifold.pdf) covers the public six-airline firmware. It has two US Letter landscape pages and a repository QR code.
+[Airline Radar trifold PDF](Airline-Radar-Trifold.pdf) covers the public six-airline firmware. It has two US Letter landscape pages and a repository QR code. Updated December 7, 2026: saved day/night mode, long-press instructions, filled day-mode water maps, and the setup-page Update Software link.
 
 Editable generator: ../source/build_trifold.py. Requires reportlab and pypdf. From the repository root, regenerate with:
 
