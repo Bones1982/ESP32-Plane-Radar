@@ -10,6 +10,10 @@
 
 The setup access point uses local HTTP. After connection its web server closes; the device’s home-network address does not provide a settings page. To change airline later, triple-click to open the selector, single-click to browse and double-click to save/restart; triple-click cancels. To change Wi-Fi, hold BOOT for ten seconds and repeat setup. This erases saved Wi-Fi; the airline code is prefilled with the previous choice.
 
+## Software update link
+
+The setup home page and Wi-Fi form include **Update Software**. It opens this repository’s Windows/Mac USB installation guide; it does not install firmware on the radar. Your phone/computer needs internet access to open GitHub. If the setup network has no internet, finish setup and reconnect to your normal Wi-Fi before opening the guide.
+
 ## Button controls
 
 | Action | Result |

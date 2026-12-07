@@ -1,5 +1,7 @@
 # Latest public update
 
+- Add **Update Software** links on the setup home page and Wi-Fi form. They open the public Windows/Mac USB guide; firmware upload routes remain disabled.
+
 - One firmware for all six airline choices; the saved selection controls the startup logo.
 - Triple-click opens airline selection. Single-click browses, double-click saves/restarts, triple-click cancels. Hold three seconds for the color key.
 - Add general trifold with repository link/QR and contact note; publish Centauri Carbon and generic Bambu Studio ZIPs with all airline bases plus blank.

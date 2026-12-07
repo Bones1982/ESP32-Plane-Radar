@@ -66,6 +66,18 @@ constexpr char kPrefsForcePortalKey[] = "portal";
 bool s_force_config_portal = false;
 WiFiManager s_wm;
 bool s_wm_configured = false;
+
+// This is an external help link, not a device upload endpoint. Keep it usable
+// without JavaScript and explain that the setup AP itself has no internet access.
+constexpr char kUpdateGuideHtml[] =
+    "<p><a href=\"https://github.com/Bones1982/ESP32-Plane-Radar#install-or-update-the-software\" "
+    "target=\"_blank\" rel=\"noopener noreferrer\" "
+    "style=\"display:block;padding:12px;background:#1fa3ec;color:white;text-align:center;"
+    "text-decoration:none;border-radius:5px\">Update Software</a></p>"
+    "<p>Opens the public Windows/Mac USB update guide. Internet access is needed; "
+    "switch to your usual Wi-Fi if the link cannot open. This button does not install firmware.</p>";
+WiFiManagerParameter s_update_guide(kUpdateGuideHtml);
+
 WiFiManagerParameter s_focus("focus","Airline: UA, DL, AA, WN, B6, AS","UA",3);
 
 
@@ -199,9 +211,11 @@ void ensureWifiManager() {
       }
     }
   });
+  s_wm.addParameter(&s_update_guide);
+  s_wm.setCustomMenuHTML(kUpdateGuideHtml);
   // Hub centers/range/overlay remain preset.
-  const char* menu[]={"wifi","exit"};
-  s_wm.setMenu(menu,2);
+  const char* menu[]={"wifi","custom","exit"};
+  s_wm.setMenu(menu,3);
   s_wm.setShowStaticFields(false);
   s_wm.setShowDnsFields(false);
   s_wm_configured = true;
