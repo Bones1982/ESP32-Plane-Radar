@@ -1,5 +1,11 @@
 # Airline Radar
 
+<p align="center">
+  <img src="photos/finished-device/United-Flight-Tracker.gif" alt="Assembled Airline Radar displaying live aircraft near San Francisco" width="620">
+</p>
+
+*The assembled radar in action, shown with the United-branded base.*
+
 An ESP32-C3 flight radar for a 1.28-inch round GC9A01 display, customized by Brett Bonner from [MatixYo/ESP32-Plane-Radar](https://github.com/MatixYo/ESP32-Plane-Radar).
 
 Choose United, Delta, American, Southwest, JetBlue or Alaska. The radar shows the selected airline’s mainline aircraft and 30-minute trails within a fixed **50 nautical mile** view. Other-airliner counts remain visible; double-click to show their smaller directional markers. This is a hobby display, not a navigation or air-traffic-control instrument.
