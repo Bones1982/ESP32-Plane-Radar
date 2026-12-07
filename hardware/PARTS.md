@@ -61,3 +61,9 @@ Network: 2.4 GHz Wi-Fi with internet access. No battery, GPS module, or ADS-B re
 ## Confirmed-fit screw listing
 
 Brett confirmed this exact screw listing works with the printed R4.13 setup: [Sutemribor M2 x 6 mm socket-head cap screws, 0.4 mm pitch (Amazon B0CXQ7Q7L3)](https://www.amazon.com/dp/B0CXQ7Q7L3). The linked listing is a 105-piece pack; one complete radar needs **13 screws**. Select **M2 x 6 mm**, not a different variation. Start screws by hand and tighten lightly.
+
+## Confirmed display reference
+
+[See the front/rear photos of the confirmed-fit round GC9A01 and the untested alternatives](SCREENS.md). Only the pictured round blue seven-pin carrier is confirmed for this case; similar-looking screens are not automatic substitutes.
+
+[Full wiring guide (PDF)](../docs/printable/Airline-Radar-Wiring-Guide.pdf) · [Full printed-case assembly guide (PDF)](../docs/printable/Airline-Radar-Case-Assembly-Guide.pdf)

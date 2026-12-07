@@ -18,3 +18,5 @@ The user-supplied R4.13 package is the source for common housing and the origina
 [Geometry checks](Geometry-checks.json) · [Import checks](Project-import-checks.json)
 
 **For additional airlines, contact Brett Bonner.**
+
+Both ZIPs now include the separate, full wiring and case assembly PDFs in Instructions/, along with confirmed-fit and untested screen references.

@@ -7,3 +7,8 @@ Editable generator: ../source/build_trifold.py. Requires reportlab and pypdf. Fr
 ```sh
 python3 docs/source/build_trifold.py --output docs/printable/Airline-Radar-Trifold.pdf
 ```
+
+## Assembly documents
+
+- [Electronics wiring guide](Airline-Radar-Wiring-Guide.pdf): five pages, including confirmed hardware photos, untested alternatives, seven-wire diagram, connection sequence and bench test.
+- [Printed-case assembly guide](Airline-Radar-Case-Assembly-Guide.pdf): seven pages, model illustrations, part identification, fit checks, all thirteen screws, screen pads, BOOT alignment, routing and closure.

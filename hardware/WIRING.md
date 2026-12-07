@@ -1,5 +1,7 @@
 # Wiring — ESP32-C3 SuperMini to GC9A01
 
+[Download the full illustrated wiring guide (PDF)](../docs/printable/Airline-Radar-Wiring-Guide.pdf).
+
 Disconnect USB before wiring. Use the printed pin labels, not the physical order in a seller photo. Both modules need soldered 2.54 mm male headers for female-to-female jumper leads.
 
 ```mermaid
