@@ -8,6 +8,9 @@ Rgb panel(Rgb c){return {uint8_t((c.r>>5)*255/7),uint8_t((c.g>>5)*255/7),uint8_t
 float light(Rgb c){c=panel(c);return .2126f*c.r+.7152f*c.g+.0722f*c.b;}
 int main(){
  const auto& d=kDayPalette;const auto& n=kNightPalette;
+ assert(light(d.background)-light(d.water)>50);
+ assert(light(d.river)>light(d.water));
+ assert(light(d.water)-light(d.shore)>25);
  assert(light(d.background)>230);assert(light(n.background)<20);
  for(auto c:{d.label,d.blue,d.gold,d.unknown})assert(light(d.background)-light(c)>80);
  for(auto c:{d.blue,d.gold,d.unknown})assert(light(d.water)-light(c)>60);

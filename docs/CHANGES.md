@@ -1,5 +1,7 @@
 # Latest public update
 
+- Public05: strengthen day-mode lake/ocean fill after display color quantization, and distinguish shoreline and river data so rivers can use softer strokes. Night map colors and traffic behavior are retained. Regenerate all 34 map centers from the existing Natural Earth source files.
+
 - Public04: add saved day/night palettes. A fresh three-second hold on the key toggles mode on release; a continuous ten-second hold retains Wi-Fi reset. Day mode uses a light map, stronger blue/gold and dark unknown targets, with trails fading toward the light background. Splash screens and traffic rules are unchanged.
 
 - Add **Update Software** links on the setup home page and Wi-Fi form. They open the public Windows/Mac USB guide; firmware upload routes remain disabled.

@@ -30,7 +30,7 @@ The three-second key can appear during a longer hold; continue holding to reach 
 
 Night is the default. To change it, open the color key with a three-second hold, release the button, then hold it again for three seconds and release. If the startup key is already visible, just use one three-second hold and release. The key shows **DAY** or **NIGHT** and the toggle instruction. Short-click to return to the radar.
 
-The selected mode is saved across restarts. Day mode uses a light background, darker blue/gold and dark gray for unknown aircraft/trails; night mode uses the existing dark background and white unknown markers. Trail age fades toward the background in day mode. These are palette changes only: filters, classifications and trail duration stay the same. Splash artwork is unchanged.
+The selected mode is saved across restarts. Day mode uses a light background, clearly filled blue lakes/ocean, darker shorelines and softer river strokes. It uses darker blue/gold and dark gray for unknown aircraft/trails; night mode uses the existing dark background and white unknown markers. Trail age fades toward the background in day mode. These are palette changes only: filters, classifications and trail duration stay the same. Splash artwork is unchanged.
 
 A continuous hold still reaches Wi-Fi reset at ten seconds. Release after the three-second hold to switch colors without resetting Wi-Fi.
 

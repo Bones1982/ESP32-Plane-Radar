@@ -626,10 +626,13 @@ void drawCardinalLabel(const char* text, int x, int y, textdatum_t datum) {
 void drawShoreline(){
   const auto hub=services::location::snapshot().hub_index;
   const auto& map=data::hub_water::kMaps[hub];
-  const uint16_t water=paletteColor(currentPalette().water),shore=paletteColor(currentPalette().shore);
+  const auto& p=currentPalette();
+  const uint16_t water=paletteColor(p.water),shore=paletteColor(p.shore),river=paletteColor(p.river);
   for(unsigned i=0;i<map.count;++i){
     const auto& span=data::hub_water::kSpans[map.offset+i];
-    s_draw->drawFastHLine(span.x,span.y,span.length,span.kind==1?water:shore);
+    // Water polygons stay filled; rivers have their own, quieter day-mode stroke.
+    const uint16_t color=span.kind==1?water:span.kind==3?river:shore;
+    s_draw->drawFastHLine(span.x,span.y,span.length,color);
   }
 }
 
